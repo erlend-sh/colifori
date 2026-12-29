@@ -55,8 +55,17 @@
 </header>
 
 <style>
-	.top { flex: none; position: sticky; top: 0; z-index: 5; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 20px;
-		background: var(--bg); border-bottom: 1px solid var(--border); border-radius: 12px 12px 0 0; }
+	/* Stuck where it starts, just inside the body's top border, so scrolling changes nothing about it: the ::after
+	   redraws the body's rounded top edge and the ::before hides whatever scrolls up into the gap above it. */
+	.top { flex: none; position: sticky; top: 9px; z-index: 5; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 20px; }
+	.top::before, .top::after { content: ''; position: absolute; pointer-events: none; }
+	.top::before { z-index: -2; left: -1px; right: -1px; top: -9px; height: 24px; background: var(--sidebar); }
+	.top::after { z-index: -1; inset: -1px -1px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 12px 12px 0 0; }
+	@media (max-width: 820px) {
+		.top { top: 0; }
+		.top::before { display: none; }
+		.top::after { inset: 0; border-width: 0 0 1px; border-radius: 0; }
+	}
 	.top-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 14px; }
 	.top-title > :global(*) { flex: none; }
 	h1 { font-size: 17px; line-height: 1.3; font-weight: 600; white-space: nowrap; min-width: 0; flex-shrink: 1 !important; }
