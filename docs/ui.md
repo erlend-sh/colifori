@@ -38,7 +38,7 @@ It exists so you always know which space you're in, and on which site, since the
 
 ![Index, Articles, Links and Docs at the top of the sidebar](ui/02-pages.png)
 
-Index (all threads), then Articles, Links and Docs. These are the space's other modalities, each shown only when the space has one set up.
+Index (all threads), then Articles, Links, Events and Docs. These are the space's other modalities, each shown only when the space has one set up. Events come from atmosphere.community/events, which gathers them from Smoke Signal and OpenMeet: the next year's events by month, then the past two weeks' dimmed, each linking to its own page, with times in the reader's time zone.
 
 They sit above the channels because they cut across all of them.
 
@@ -122,7 +122,7 @@ A placeholder for now; it doesn't search yet. It sits at the top of the right si
 
 ![The context sections in the right sidebar](ui/12-context.png)
 
-Short sections about the page you're on, under small uppercase headings. A channel shows About (just "About", not "About #channel"), This week, and Chat. Chat is a button to the chat, with a compact row of the people active there in the last hour. A thread or chat lists the five people who posted most recently, then "N more". Their post counts show only while the list is hovered. The Index shows the space's About and "New here?" links.
+Short sections about the page you're on, under small uppercase headings. A channel shows About (just "About", not "About #channel"), This week, and Chat. Chat is a button to the chat, with a compact row of the people active there in the last hour. A thread or chat lists the five people who posted most recently, then "N more". Their post counts show only while the list is hovered. The Index shows the space's About and "New here?" links. Events shows this month's calendar, with a dot on each day that has an event, and the next event.
 
 It's here so the content body can stay about the content.
 

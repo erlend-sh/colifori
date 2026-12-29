@@ -14,6 +14,8 @@ export const variables = defineEnvVars({
 	LICHEN_WIKI: { schema: (v) => (v === 'off' ? undefined : v || undefined) },
 	/** The Links page: the at:// URI of a Semble collection (network.cosmik.collection). Off unless set. */
 	SEMBLE_COLLECTION: { schema: (v) => (v === 'off' ? undefined : v || undefined) },
+	/** The Events page: an atmosphere.community-style events page whose event cards are read. "off" hides it. */
+	EVENTS_SOURCE: { schema: (v) => (v === 'off' ? undefined : v || 'https://atmosphere.community/events') },
 	/** The reader account: a community member whose view is shown to everyone. */
 	READER_IDENTIFIER: { schema: optional },
 	READER_APP_PASSWORD: { schema: optional },
