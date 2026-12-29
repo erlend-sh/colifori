@@ -85,6 +85,9 @@
 				{#if data.links}
 					<a class="nav-item" class:on={path.startsWith('/links')} href="/links"><span class="ico"><Icon name="link" /></span><span class="lbl">Links</span></a>
 				{/if}
+				{#if data.events}
+					<a class="nav-item" class:on={path.startsWith('/events')} href="/events"><span class="ico"><Icon name="calendar" /></span><span class="lbl">Events</span></a>
+				{/if}
 				{#if data.wiki}
 					<a class="nav-item" class:on={path.startsWith('/docs')} href="/docs"><span class="ico"><Icon name="book" /></span><span class="lbl">Docs</span></a>
 				{/if}
@@ -239,7 +242,7 @@
 		.privacy-link.narrow { display: none; }
 		.privacy-link.wide { display: block; position: fixed; right: 0; bottom: 18px; width: var(--strip); padding: 0 31px; z-index: 5; }
 	}
-	main { min-width: 0; overflow-x: clip; margin-top: 8px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-bottom: 0;
+	main { min-width: 0; overflow-x: clip; overflow-clip-margin: 1px; margin-top: 8px; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-bottom: 0;
 		border-radius: 12px 12px 0 0; --head-x: 42px; }
 	.scrim { display: none; }
 	.setup { max-width: 560px; margin: 0 auto; padding: 64px 16px; }
