@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { getGroup, groupMembers, groupTopics, groupsConfigured } from '#lib/server/working-groups.ts';
+import { groupBoard } from '#lib/server/group-board.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
@@ -12,5 +13,5 @@ export const load: PageServerLoad = async ({ params }) => {
 	]);
 	// Without a member group, the people posting stand in for its members.
 	const posting = [...new Map(topics.flatMap((t) => t.people).map((p) => [p.username, p])).values()];
-	return { group, topics, members, posting };
+	return { group, topics, members, posting, board: await groupBoard(group.slug, topics) };
 };
