@@ -17,6 +17,9 @@ export const variables = defineEnvVars({
 	SEMBLE_COLLECTION: { schema: (v) => (v === 'off' ? undefined : v || undefined) },
 	/** The Events page: an atmosphere.community-style events page whose event cards are read. "off" hides it. */
 	EVENTS_SOURCE: { schema: (v) => (v === 'off' ? undefined : v || 'https://atmosphere.community/events') },
+	/** The Working groups page, a prototype: groups and threads from a snapshot of the old Atmosphere Discourse
+	 *  forum, with made-up member counts, until Atmosphere Groups can back it. "off" hides it. */
+	WORKING_GROUPS: { schema: (v) => (v === 'off' ? undefined : 'on') },
 	/** The reader account: a community member whose view is shown to everyone. */
 	READER_IDENTIFIER: { schema: optional },
 	READER_APP_PASSWORD: { schema: optional },
