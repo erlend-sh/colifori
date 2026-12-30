@@ -62,9 +62,23 @@ function viewLinks() {
     <span class="mu-thumb"${l.img ? ` style="background-image:url('${esc(l.img)}')"` : ''}></span></a></li>`).join('')}</ul></div>`;
 }
 function viewDocs() {
+  if (MU_WIKI.topics) return viewWikiTopics();
   return topBar(`<h1><span class="top-ico">${MU_I.book}</span>wiki</h1>`, `<a class="btn ghost small" href="${MU_WIKI.url}" target="_blank" rel="noopener">Open on lichen.wiki</a>`, MU_WIKI.desc) + `<div class="page"><ul class="mu-rows">${MU_WIKI.pages.map((p) => `<li><button class="mu-row" data-act="doc" data-slug="${p.slug}">
     <span class="mu-text"><b>${esc(p.title)}</b>${p.excerpt ? `<span class="mu-ex">${esc(p.excerpt)}</span>` : ''}</span>
     <span class="mu-age">${muAgo(p.at)}</span></button></li>`).join('')}</ul></div>`;
+}
+// The atproto wiki's index: its pages under the Topics of Atmosphere Dev (#accessibility, #frontend…), each
+// topic a tag on lichen.wiki. Tag syncing isn't built yet, so the pages are sorted into topics by hand for now.
+function viewWikiTopics() {
+  const bySlug = Object.fromEntries(MU_WIKI.pages.map((p) => [p.slug, p]));
+  const tagged = new Set(MU_WIKI.topics.flatMap(([, slugs]) => slugs));
+  const rest = MU_WIKI.pages.filter((p) => !tagged.has(p.slug) && !['_sidebar', 'import-warnings', 'home'].includes(p.slug));
+  const row = (p) => `<li><button class="wk-page" data-act="doc" data-slug="${p.slug}"><span class="grow">${esc(p.title)}</span><span class="wk-age">${muAgo(p.at)}</span></button></li>`;
+  const card = (name, list, extra = '') => `<section class="wk-topic${list.length ? '' : ' wk-empty'}"><h2>${extra || `<span class="wk-hash">#</span>${esc(name)}`}<span class="wk-n">${list.length || ''}</span></h2>${list.length ? `<ul>${list.map(row).join('')}</ul>` : '<p class="wk-none">No pages yet</p>'}</section>`;
+  const tabs = `<div class="ev-tabs" role="tablist" aria-label="Wiki"><button role="tab" aria-selected="true" class="on">topics</button></div>`;
+  return topBar(`<h1><span class="top-ico">${MU_I.book}</span>wiki</h1>`, `<a class="btn ghost small" href="${MU_WIKI.url}" target="_blank" rel="noopener">Open on lichen.wiki</a>`, MU_WIKI.desc)
+    + `<div class="ev-head">${tabs}<p class="ev-desc">The Topics of Atmosphere Dev, each a tag on the wiki. Start at <a href="#wiki" data-act="doc" data-slug="home">Home</a>.</p></div>`
+    + `<div class="page wk-topics">${MU_WIKI.topics.map(([name, slugs]) => card(name, slugs.map((x) => bySlug[x]).filter(Boolean))).join('')}${rest.length ? card('', rest, 'Not in a topic yet') : ''}</div>`;
 }
 function viewDoc() {
   const p = MU_WIKI.pages.find((x) => x.slug === S.route.slug);
