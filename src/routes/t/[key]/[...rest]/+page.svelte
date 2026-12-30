@@ -36,7 +36,7 @@
 	const ago = (iso?: string) => { if (!iso) return ''; const a = age(iso); return /^\d/.test(a) ? `${a} ago` : a; };
 	// The rail's posts: the anchor (when shown) and every message on this page.
 	const railPosts = $derived([
-		...(anchor && !data.cursor && !data.target ? [{ id: anchor.rkey, len: anchor.text.length }] : []),
+		...(anchor && !data.paged && !data.target ? [{ id: anchor.rkey, len: anchor.text.length }] : []),
 		...data.messages.map((m, i) => ({ id: m.rkey, len: isMessage(m) ? m.text.length : 0, joined: joins(m, data.messages[i - 1]) }))
 	]);
 	const total = $derived(Math.max(t.messageCount, railPosts.length));
@@ -47,7 +47,7 @@
 	const picked = $derived(focused !== null && focused < railPosts.length ? focused : (lit[0] ?? 0));
 	const offset = $derived(railPosts.length - data.messages.length);
 	// Context in the grey strip: who's here.
-	const shownPosts = $derived([...(anchor && !data.cursor && !data.target ? [anchor] : []), ...data.messages.filter(isMessage)]);
+	const shownPosts = $derived([...(anchor && !data.paged && !data.target ? [anchor] : []), ...data.messages.filter(isMessage)]);
 	const people = $derived(tally(shownPosts));
 
 	$effect(() => {
@@ -82,7 +82,7 @@
 
 			{#if data.target}<a class="more" href={threadHref(t)}>From the start</a>{/if}
 			<section class="posts" aria-label="Posts">
-				{#if anchor && !data.cursor && !data.target}
+				{#if anchor && !data.paged && !data.target}
 					<div class="item anchor" class:focus={picked === 0} role="presentation" onmouseenter={() => (focused = 0)} onclick={() => (focused = 0)}>
 						<p class="origin">Started from a message in {#if data.channel}<a href="{channelHref(data.channel, true)}#{anchor.rkey}">{data.channel.name}/chat</a>{:else}the channel{/if}</p>
 						<Message message={anchor} href={data.channel ? `${channelHref(data.channel, true)}#${anchor.rkey}` : '#'} />

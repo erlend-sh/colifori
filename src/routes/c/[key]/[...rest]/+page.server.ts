@@ -34,9 +34,10 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const muted = locals.session && locals.did
 		? getMutes(member(locals.session, locals.did)).then((ms) => ms.some((x) => x.subject.channel === channel.space), () => false)
 		: Promise.resolve(false);
+	// `cursor` in the answers leads to the next page; `paged` says this isn't the first one.
 	if (chat) {
 		const [page, isMuted] = await Promise.all([f.listMessages(channel.space, { cursor }), muted]);
-		return { channel, chat, muted: isMuted, messages: page.messages.toReversed(), threads: [], cursor: page.cursor, people: {}, faces: {}, chatRow: null, wikiPages: [] };
+		return { channel, chat, muted: isMuted, messages: page.messages.toReversed(), threads: [], cursor: page.cursor, paged: !!cursor, people: {}, faces: {}, chatRow: null, wikiPages: [] };
 	}
 	const [page, recent, isMuted, wikiPages] = await Promise.all([
 		f.listThreads({ channel: params.key, cursor }),
@@ -57,7 +58,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		hourPeople: [...new Map(latest.filter((m) => Date.parse(m.createdAt) > Date.now() - 3_600_000).map((m) => [m.author.did, m.author])).values()].slice(0, 5),
 		lastActivityAt: latest[0]?.createdAt
 	};
-	return { channel, chat, muted: isMuted, messages: [], threads: page.threads, cursor: page.cursor, people, faces, chatRow, wikiPages };
+	return { channel, chat, muted: isMuted, messages: [], threads: page.threads, cursor: page.cursor, paged: !!cursor, people, faces, chatRow, wikiPages };
 };
 
 export const actions: Actions = {
