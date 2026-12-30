@@ -50,6 +50,9 @@ export interface WikiPage {
 	/** Its latest text, as markdown. */
 	content?: string;
 	updatedAt?: string;
+	/** Everyone who has saved a version of it, latest first, and how many versions in all. */
+	contributors: string[];
+	edits: number;
 }
 
 export interface Wiki {
@@ -108,6 +111,15 @@ export function getWiki(): Promise<Wiki> {
 				if (!prev || (s.createdAt ?? '') > (prev.createdAt ?? '')) latest.set(s.slug, s);
 			}
 
+		// Who saved each page's versions, latest first.
+		const history = new Map<string, { did: string; at: string }[]>();
+		for (const { did, snaps } of perAuthor)
+			for (const { value: s } of snaps) {
+				const list = history.get(s.slug) ?? [];
+				list.push({ did, at: s.createdAt ?? '' });
+				history.set(s.slug, list);
+			}
+
 		const pages = new Map<string, WikiPage>();
 		for (const { did, notes } of perAuthor)
 			for (const { value: n } of notes) {
@@ -121,7 +133,8 @@ export function getWiki(): Promise<Wiki> {
 					author: did,
 					excerpt: excerpt(content),
 					content,
-					updatedAt: snap?.createdAt ?? n.createdAt
+					updatedAt: snap?.createdAt ?? n.createdAt,
+					...contributorsOf(history.get(n.slug), did)
 				});
 			}
 
@@ -129,6 +142,24 @@ export function getWiki(): Promise<Wiki> {
 			a.slug === 'home' ? -1 : b.slug === 'home' ? 1 : a.title.localeCompare(b.title)
 		);
 		return { name: wiki.value.name, description: wiki.value.description, url: base, pages: list };
+	});
+}
+
+function contributorsOf(versions: { did: string; at: string }[] = [], creator: string) {
+	const latest = versions.toSorted((a, b) => b.at.localeCompare(a.at));
+	return { contributors: [...new Set([...latest.map((v) => v.did), creator])], edits: Math.max(versions.length, 1) };
+}
+
+export interface Contributor { did: string; handle: string; displayName?: string; avatar?: string }
+
+/** Names and avatars for a page's contributors, from their Bluesky profiles where they have one. */
+function contributorProfiles(dids: string[]): Promise<Contributor[]> {
+	const list = dids.slice(0, 25);
+	return cached(`wiki:people:${list.join(',')}`, 3_600_000, async () => {
+		const found = new Map<string, Contributor>();
+		const res = await fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfiles?${list.map((d) => `actors=${encodeURIComponent(d)}`).join('&')}`).catch(() => null);
+		if (res?.ok) for (const p of (await res.json()).profiles ?? []) found.set(p.did, { did: p.did, handle: p.handle, displayName: p.displayName, avatar: p.avatar });
+		return Promise.all(list.map(async (did) => found.get(did) ?? { did, handle: await handleOf(did).catch(() => did) }));
 	});
 }
 
@@ -144,7 +175,8 @@ export async function getWikiPage(slug: string) {
 		(_, path: string, hash = '') => `href="${oldWikiLink(path, slugs) ?? wiki.url}${hash}"`
 	);
 	const { content: _, ...rest } = page;
-	return { wiki: { name: wiki.name, url: wiki.url }, page: rest, html };
+	const contributors = await contributorProfiles(page.contributors).catch(() => []);
+	return { wiki: { name: wiki.name, url: wiki.url }, page: rest, html, contributors };
 }
 
 /** A page's text without what pages moved from Wiki.js carry: YAML front matter (title, tags, dates…) at the

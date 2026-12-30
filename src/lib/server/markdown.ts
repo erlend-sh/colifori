@@ -18,11 +18,19 @@ export const slugify = (s: string) =>
 	s.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
 
 export function renderMarkdown(md: string, wikiLink: (slug: string) => string) {
+	// Headings get ids, for the page's outline and #links to them. Repeats get -2, -3…
+	const ids = new Map<string, number>();
 	const marked = new Marked({
 		gfm: true,
 		breaks: true,
 		renderer: {
 			html: ({ text }: Tokens.HTML | Tokens.Tag) => esc(text),
+			heading({ tokens, depth, text }: Tokens.Heading) {
+				const base = slugify(text.replace(/<[^>]+>|[*_`~]/g, '')) || 'section';
+				const n = (ids.get(base) ?? 0) + 1;
+				ids.set(base, n);
+				return `<h${depth} id="${esc(n > 1 ? `${base}-${n}` : base)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+			},
 			link({ href, title, tokens }: Tokens.Link) {
 				const body = this.parser.parseInline(tokens);
 				const url = safeUrl(href);

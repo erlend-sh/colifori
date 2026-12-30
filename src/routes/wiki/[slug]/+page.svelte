@@ -1,21 +1,26 @@
 <script lang="ts">
 	import TopBar from '#lib/components/TopBar.svelte';
 	import Side from '#lib/components/Side.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import { age, fullDate } from '#lib/time.ts';
+	import { displayName } from '#lib/names.ts';
+	import { plural } from '#lib/context.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	// The page's headings, as an outline in the grey strip. They come from the server-rendered, escaped HTML.
-	const heads = $derived([...data.html.matchAll(/<h([1-4])[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => ({ level: +m[1], text: m[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") })));
+	const heads = $derived([...data.html.matchAll(/<h([1-4])(?: id="([^"]*)")?[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => ({ level: +m[1], id: m[2], text: m[3].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") })));
+	// "4d ago", but "Oct 20" for an older date.
+	const edited = $derived(data.page.updatedAt ? age(data.page.updatedAt).replace(/^\d+\w+$/, '$& ago') : '');
 	const top = $derived(Math.min(...heads.map((h) => h.level)));
 </script>
 
 <svelte:head><title>{data.page.title} · Wiki · {data.community?.name}</title></svelte:head>
 
-<!-- Pages are read here and edited on lichen.wiki, where the wiki lives. -->
+<!-- Pages are read here, and can be edited here too, though saving isn't built yet. -->
 <TopBar title={data.page.title} under={{ icon: 'book', label: 'wiki', href: '/wiki' }}>
 	{#snippet actions()}
-		<a class="btn ghost small" href={data.page.url} target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>
+		<a class="btn ghost small" href="/wiki/{encodeURIComponent(data.page.slug)}/edit" title="Edit this page">Edit</a>
 	{/snippet}
 </TopBar>
 
@@ -35,21 +40,28 @@
 <Side>
 	<div class="ctx">
 		{#if heads.length > 1}
-			<section><h2>On this page</h2><ul>{#each heads as h, i (i)}<li style:padding-left="{(h.level - top) * 10}px"><span class="grow">{h.text}</span></li>{/each}</ul></section>
+			<section><h2>On this page</h2><ul>{#each heads as h, i (i)}<li style:padding-left="{(h.level - top) * 10}px">{#if h.id}<a class="grow" href="#{h.id}">{h.text}</a>{:else}<span class="grow">{h.text}</span>{/if}</li>{/each}</ul></section>
 		{/if}
 		{#if data.page.updatedAt}
-			<section><h2>History</h2><p>Edited <time datetime={data.page.updatedAt} title={fullDate(data.page.updatedAt)}>{age(data.page.updatedAt)} ago</time> on <a href={data.page.url} target="_blank" rel="noopener">lichen.wiki</a></p></section>
+			<section>
+				<h2>History</h2>
+				{#if data.contributors.length}
+					<p class="now"><span class="now-faces">{#each data.contributors as p (p.did)}<a href="https://bsky.app/profile/{p.did}" target="_blank" rel="noopener" title={displayName(p)}><Avatar author={p} size={18} /></a>{/each}</span>{plural(data.contributors.length, 'person', 'people')}, {plural(data.page.edits, 'edit', 'edits')}</p>
+				{/if}
+				<p>Edited <time datetime={data.page.updatedAt} title={fullDate(data.page.updatedAt)}>{edited}</time> on <a href={data.page.url} target="_blank" rel="noopener">lichen.wiki</a></p>
+			</section>
 		{/if}
 	</div>
 </Side>
 
 <style>
-	.doc { padding: 16px 15px 32px; max-width: 72ch; font-size: 15px; line-height: 1.6; }
+	.doc { padding: 16px calc(var(--head-x) + 15px) 32px 15px; font-size: 15px; line-height: 1.6; }
 	.doc :global(:is(h1, h2, h3, h4)) { font-weight: 600; line-height: 1.3; margin: 1.4em 0 0.5em; }
 	.doc :global(h1) { font-size: 1.5em; }
 	.doc :global(h2) { font-size: 1.25em; }
 	.doc :global(h3) { font-size: 1.1em; }
 	.doc :global(> :first-child) { margin-top: 0; }
+	.doc :global([id]) { scroll-margin-top: 80px; }
 	.doc :global(p), .doc :global(ul), .doc :global(ol), .doc :global(blockquote), .doc :global(pre), .doc :global(table) { margin: 0 0 0.9em; }
 	.doc :global(ul) { list-style: disc; padding-left: 1.4em; }
 	.doc :global(ol) { list-style: decimal; padding-left: 1.4em; }
