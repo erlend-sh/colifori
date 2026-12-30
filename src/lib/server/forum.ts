@@ -1,7 +1,7 @@
 // The forum's reads. Anonymous visitors get the reader account's shared,
 // cached view (reader.ts); signed-in members get their own (member.ts).
 import { error, isHttpError } from '@sveltejs/kit';
-import { COLIBRI_COMMUNITY, PUBLIC_CHANNELS } from '$app/env/private';
+import { COLIBRI_COMMUNITY, COMMUNITY_ICON, PUBLIC_CHANNELS } from '$app/env/private';
 import { read as readerRead, readerConfigured } from './reader.ts';
 import { member } from './member.ts';
 import { XrpcError, type Read } from './xrpc.ts';
@@ -17,6 +17,9 @@ import type {
 
 const NS = 'social.colibri.beta';
 const community = COLIBRI_COMMUNITY;
+/** The Atmosphere Dev space shows the Atmosphere goose unless COMMUNITY_ICON says otherwise. */
+const ATMOSPHERE_DEV = 'did:plc:b547othf6o3olfn2gbz4vjgd';
+const icon = COMMUNITY_ICON === 'off' ? undefined : COMMUNITY_ICON ?? (community === ATMOSPHERE_DEV ? '/atmosphere-goose.png' : undefined);
 
 /** The channel keys guests may read, or null for every channel the reader can see ("*"). See PUBLIC_CHANNELS. */
 const publicChannels: Set<string> | null = PUBLIC_CHANNELS.trim() === '*' ? null
@@ -61,7 +64,7 @@ export function createForum(read: Read, publicOnly: boolean) {
 		const { community: view } = await read<{ community: CommunityView }>(`${NS}.community.getCommunity`, {
 			community
 		}, 60_000);
-		return view;
+		return icon ? { ...view, picture: icon } : view;
 	}
 
 	/** The sidebar: readable text channels, grouped by category in the community's order. */
