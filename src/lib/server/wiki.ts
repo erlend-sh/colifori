@@ -138,7 +138,11 @@ export async function getWikiPage(slug: string) {
 	const page = wiki.pages.find((p) => p.slug === slug);
 	if (!page) return undefined;
 	const md = (page.content ?? '').replace(/^\s*#\s+(.+)\n?/, (line, h: string) => (h.trim() === page.title.trim() ? '' : line));
-	const html = renderMarkdown(md, (s) => `/wiki/${encodeURIComponent(s)}`);
+	const slugs = new Set(wiki.pages.map((p) => p.slug));
+	const html = renderMarkdown(md, (s) => `/wiki/${encodeURIComponent(s)}`).replace(
+		/href="\/[a-z]{2}(?:-[a-z]{2})?\/wiki\/([^"#?]*)(#[^"]*)?"/gi,
+		(_, path: string, hash = '') => `href="${oldWikiLink(path, slugs) ?? wiki.url}${hash}"`
+	);
 	const { content: _, ...rest } = page;
 	return { wiki: { name: wiki.name, url: wiki.url }, page: rest, html };
 }
@@ -149,4 +153,13 @@ function withoutFrontMatter(md: string | undefined) {
 	return md
 		?.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '')
 		.replace(/[ \t]*\{\.[\w-]+(?:\s+\.[\w-]+)*\}[ \t]*$/gm, '');
+}
+
+// Pages moved from Wiki.js link to each other by their old paths, such as /en/wiki/reference/core-architecture/relay.
+// The last part of the path is the page's slug here, give or take a few renames.
+const renamed: Record<string, string> = { repositories: 'data-repositories', 'did:plc': 'did-plc', 'event-streams': 'event-stream', collection: 'collections' };
+function oldWikiLink(path: string, slugs: Set<string>) {
+	const last = decodeURIComponent(path.replace(/\/+$/, '').split('/').pop() ?? '').toLowerCase();
+	const slug = slugs.has(last) ? last : renamed[last];
+	return slug && slugs.has(slug) ? `/wiki/${encodeURIComponent(slug)}` : undefined;
 }
