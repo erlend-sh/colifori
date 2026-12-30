@@ -676,6 +676,8 @@ mark { background: var(--whisper-bg); color: inherit; border-radius: 3px; paddin
 <div id="layer"></div>
 
 <script src="mu-site.js"></script>
+<script src="atmo-wiki.js"></script>
+<script>if (SITE === 'atmo') Object.assign(MU_WIKI, ATMO_WIKI);</script>
 <script>
 // ---------- Sample data ----------
 const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -1111,8 +1113,8 @@ function renderSide() {
   // A project's page lights its directory; its channel is a plain channel, outside the directory.
   const here = r.v === 'project' ? dirOf(byKey(r.key)) : hereCh ? (evTabOf(hereCh) ? 'events' : hasBoard(hereCh) ? r.v : dirOf(hereCh)) : r.v;
   for (const [d, dir] of Object.entries(DIRS)) html += `<button class="nav-item ${here === d ? 'on' : ''}" data-act="dir" data-dir="${d}"><span class="ico">${I[dir.icon]}</span><span class="lbl">${dir.label}</span></button>`;
-  if (SITE === 'mu') html += `<button class="nav-item ${here === 'articles' ? 'on' : ''}" data-act="articles"><span class="ico">${MU_I.article}</span><span class="lbl">Articles</span></button><button class="nav-item ${here === 'links' ? 'on' : ''}" data-act="links"><span class="ico">${MU_I.link}</span><span class="lbl">Links</span></button><button class="nav-item ${here === 'docs' || here === 'doc' ? 'on' : ''}" data-act="docs"><span class="ico">${MU_I.book}</span><span class="lbl">Docs</span></button>`;
-  if (SITE === 'atmo') html += `<button class="nav-item ${here === 'events' ? 'on' : ''}" data-act="events"><span class="ico">${I.calendar}</span><span class="lbl">Events</span></button>`;
+  if (SITE === 'mu') html += `<button class="nav-item ${here === 'articles' ? 'on' : ''}" data-act="articles"><span class="ico">${MU_I.article}</span><span class="lbl">Articles</span></button><button class="nav-item ${here === 'links' ? 'on' : ''}" data-act="links"><span class="ico">${MU_I.link}</span><span class="lbl">Links</span></button><button class="nav-item ${here === 'docs' || here === 'doc' ? 'on' : ''}" data-act="docs"><span class="ico">${MU_I.book}</span><span class="lbl">Wiki</span></button>`;
+  if (SITE === 'atmo') html += `<button class="nav-item ${here === 'events' ? 'on' : ''}" data-act="events"><span class="ico">${I.calendar}</span><span class="lbl">Events</span></button><button class="nav-item ${here === 'docs' || here === 'doc' ? 'on' : ''}" data-act="docs"><span class="ico">${MU_I.book}</span><span class="lbl">Wiki</span></button>`;
   if (u?.staff) html += `<button class="nav-item ${r.v === 'review' ? 'on' : ''} ${REVIEW.length ? 'unread' : ''}" data-act="review"><span class="ico">${I.review}</span><span class="lbl">Review</span></button>`;
   // My channels: the one category shown by default, at most five channels, so the sidebar never needs scrolling.
   // New members and guests start with two or three picked for them. "show all" reveals the rest, on any page.

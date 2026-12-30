@@ -62,7 +62,7 @@ function viewLinks() {
     <span class="mu-thumb"${l.img ? ` style="background-image:url('${esc(l.img)}')"` : ''}></span></a></li>`).join('')}</ul></div>`;
 }
 function viewDocs() {
-  return topBar(`<h1><span class="top-ico">${MU_I.book}</span>docs</h1>`, `<a class="btn ghost small" href="${MU_WIKI.url}" target="_blank" rel="noopener">Open on lichen.wiki</a>`, MU_WIKI.desc) + `<div class="page"><ul class="mu-rows">${MU_WIKI.pages.map((p) => `<li><button class="mu-row" data-act="doc" data-slug="${p.slug}">
+  return topBar(`<h1><span class="top-ico">${MU_I.book}</span>wiki</h1>`, `<a class="btn ghost small" href="${MU_WIKI.url}" target="_blank" rel="noopener">Open on lichen.wiki</a>`, MU_WIKI.desc) + `<div class="page"><ul class="mu-rows">${MU_WIKI.pages.map((p) => `<li><button class="mu-row" data-act="doc" data-slug="${p.slug}">
     <span class="mu-text"><b>${esc(p.title)}</b>${p.excerpt ? `<span class="mu-ex">${esc(p.excerpt)}</span>` : ''}</span>
     <span class="mu-age">${muAgo(p.at)}</span></button></li>`).join('')}</ul></div>`;
 }
@@ -71,6 +71,6 @@ function viewDoc() {
   if (!p) return topBar('<h1>Not found</h1>') + '<div class="page"><p class="empty">This page is not in the wiki.</p></div>';
   // Read here, edited on lichen.wiki: Edit opens the page there.
   const html = p.html.replace(/^\s*<h1>(.*?)<\/h1>\n?/, (m, h) => (h.trim() === p.title ? '' : m));
-  return topBar(`<div class="top-stack"><h1 title="${esc(p.title)}">${esc(p.title)}</h1><button class="top-under" data-act="docs">${MU_I.book}docs</button></div>`, `<a class="btn ghost small" href="${p.url}" target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>`)
+  return topBar(`<div class="top-stack"><h1 title="${esc(p.title)}">${esc(p.title)}</h1><button class="top-under" data-act="docs">${MU_I.book}wiki</button></div>`, `<a class="btn ghost small" href="${p.url}" target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>`)
     + `<div class="page"><article class="mu-doc">${html.trim() ? html : '<p class="empty">This page is empty.</p>'}<p class="mu-meta">Edited ${agoText(mins(p.at))} · from <a href="${MU_WIKI.url}" target="_blank" rel="noopener">${esc(MU_WIKI.name)} on lichen.wiki</a></p></article></div>`;
 }
