@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { forum, signedIn, spaceKey } from '#lib/server/forum.ts';
-import { postMessage, setFollowing, setMuted } from '#lib/server/member.ts';
-import { readText, writeFailed } from '#lib/server/actions.ts';
+import { postMessage, setReaction, setFollowing, setMuted } from '#lib/server/member.ts';
+import { readReaction, readText, writeFailed } from '#lib/server/actions.ts';
 import { threadHref } from '#lib/colibri/space.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -25,6 +25,20 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 };
 
 export const actions: Actions = {
+	/** Adds or removes the member's reaction to a message here. */
+	react: async ({ locals, params, request }) => {
+		const m = signedIn(locals);
+		const space = (await forum(locals).getThread(params.key)).space;
+		const input = readReaction(await request.formData());
+		if ('error' in input) return input.error;
+		try {
+			await setReaction(m, space, input.message, input.emoji, input.on);
+		} catch (e) {
+			return writeFailed(e);
+		}
+		return { reacted: true };
+	},
+
 	reply: async ({ locals, params, request }) => {
 		const m = signedIn(locals);
 		const thread = await forum(locals).getThread(params.key);

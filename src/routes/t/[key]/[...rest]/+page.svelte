@@ -15,6 +15,7 @@
 	import { isMessage } from '#lib/colibri/types.ts';
 	import { displayName } from '#lib/names.ts';
 	import { age, fullDate } from '#lib/time.ts';
+	import { sendingPosts } from '#lib/sending.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -23,6 +24,7 @@
 	const anchor = $derived(t.anchorMessage && isMessage(t.anchorMessage) ? t.anchorMessage : undefined);
 	const description = $derived((anchor ?? data.messages.find(isMessage))?.text.slice(0, 200));
 	let parent = $state<{ uri: string; name: string } | null>(null);
+	const sending = sendingPosts(() => data.messages, () => data.viewer);
 	// The reply box stays at the bottom of the screen, like chat's. Floating over the posts only its reply button
 	// shows, until you hover it. At the end of the thread, or while you write, it opens to its full height.
 	let active = $state(false);
@@ -93,7 +95,7 @@
 					<div class="item" class:joined={joins(m, data.messages[i - 1])} class:run={joins(data.messages[i + 1], m)} class:focus={picked === i + offset} role="presentation" onmouseenter={() => (focused = i + offset)} onclick={() => (focused = i + offset)}>
 						{#if isMessage(m)}
 							<Message message={m} href={threadHref(t, m.rkey)} target={m.rkey === data.target} compact={joins(m, data.messages[i - 1])}
-								onreply={canPost ? () => { parent = { uri: m.uri, name: displayName(m.author) }; startReply(); } : undefined} />
+								onreply={canPost ? () => { parent = { uri: m.uri, name: displayName(m.author) }; startReply(); } : undefined} canReact={canPost} />
 						{:else}
 							<p class="gone">Deleted message</p>
 						{/if}
@@ -101,13 +103,17 @@
 				{:else}
 					{#if !anchor}<p class="empty">No posts yet.</p>{/if}
 				{/each}
+				{#each sending.shown as m (m.rkey)}
+					<div class="item sending" aria-busy="true"><Message message={m} href="#" /></div>
+				{/each}
 			</section>
 			{#if data.cursor}<a class="more" href="{threadHref(t)}?cursor={encodeURIComponent(data.cursor)}">Later posts</a>{/if}
 
 			{#if canPost && !data.cursor}
 				<div class="dock" class:open role="presentation" onfocusin={() => (focused_ = true)} onfocusout={() => (focused_ = false)}>
 					<Composer action="?/reply" placeholder="Reply to this thread" replyButton bind:parent bind:textarea={box} error={form?.error}
-						onactive={() => (active = true)} onposted={() => (active = false)} />
+						onactive={() => (active = true)} onposted={() => (active = false)}
+						onsend={(text) => { sending.add(text); tick().then(() => document.querySelector('.sending:last-of-type')?.scrollIntoView({ block: 'nearest' })); }} onfailed={() => sending.drop()} />
 				</div>
 			{:else if t.locked}
 				<p class="closed"><Icon name="lock" /> This thread is locked.</p>
@@ -126,6 +132,7 @@
 </div>
 
 <style>
+	.sending { opacity: .55; }
 	.wide { max-width: 1200px; padding-top: 4px; }
 	/* As in chat, the page fills the card's height, so the reply box can sit at the bottom of a short thread. */
 	.thread-page { flex: 1; display: flex; flex-direction: column; padding-bottom: 0; }

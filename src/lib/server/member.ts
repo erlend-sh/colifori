@@ -174,3 +174,22 @@ export function postMessage(m: Member, space: string, text: string, parent?: { u
 		...(parent ? { parentUri: parent.uri } : {})
 	});
 }
+
+// ---- Reactions: a `reaction` record in the message's own space (the thread or the channel), naming the message.
+
+const REACTION = `${NS}.reaction`;
+export const MAX_EMOJI = 64;
+
+/** Adds or removes the member's reaction to a message. Adding one that is already there, or removing one that isn't, does nothing. */
+export async function setReaction(m: Member, space: string, message: { uri: string; did: string; rkey: string }, emoji: string, on: boolean) {
+	const mine = (await listSpace(m, space, REACTION)).filter((r) => {
+		const v = r.value as { emoji?: string; uri?: string; target?: { did?: string; rkey?: string } };
+		return v.emoji === emoji && (v.uri === message.uri || (v.target?.did === message.did && v.target?.rkey === message.rkey));
+	});
+	if (on) {
+		if (mine.length) return;
+		await createSpaceRecord(m, space, REACTION, { emoji, target: { did: message.did, rkey: message.rkey }, uri: message.uri });
+	} else {
+		for (const r of mine) await writeSpace(m, { op: 'delete', space, collection: REACTION, rkey: r.rkey });
+	}
+}

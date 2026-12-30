@@ -4,12 +4,14 @@
 	import Icon from './Icon.svelte';
 
 	let { action, placeholder = 'Write a reply…', submit = 'Reply', title = false, inline = false, parent = $bindable<{ uri: string; name: string } | null>(null),
-		error = null, textarea = $bindable(), onactive, onposted, replyButton = false }: {
+		error = null, textarea = $bindable(), onactive, onposted, onsend, onfailed, replyButton = false }: {
 		action: string; placeholder?: string; submit?: string; title?: boolean;
 		/** One row, Send on the right: the chat box. */
 		inline?: boolean;
 		parent?: { uri: string; name: string } | null; error?: string | null;
 		textarea?: HTMLTextAreaElement; onactive?: () => void; onposted?: () => void;
+		/** Called as a post is sent, before the server answers, so the page can show it at once; onfailed takes it back. */
+		onsend?: (text: string, parent: { uri: string; name: string } | null) => void; onfailed?: () => void;
 		/** The thread's reply button, arrow and "reply": with nothing written yet it opens the box instead of sending. */
 		replyButton?: boolean;
 	} = $props();
@@ -29,8 +31,13 @@
 
 <form bind:this={form} method="POST" {action} class="composer" class:inline use:enhance={() => {
 	busy = true;
+	// With a page that shows the post at once, the box empties at once too; a failure puts the text back.
+	const sent = { text, parent };
+	if (onsend && !title) { onsend(sent.text.trim(), sent.parent); text = ''; parent = null; }
 	return async ({ result, update }) => {
 		busy = false;
+		if (result.type === 'success' && onsend && !title) { onposted?.(); await update({ reset: false }); return; }
+		if (result.type !== 'success' && result.type !== 'redirect' && onsend && !title) { onfailed?.(); text = sent.text; parent = sent.parent; }
 		await update({ reset: result.type === 'success' || result.type === 'redirect' });
 		if (result.type === 'success') { text = ''; parent = null; onposted?.(); }
 	};

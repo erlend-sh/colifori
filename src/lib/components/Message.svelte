@@ -5,10 +5,50 @@
 	import { displayName } from '#lib/names.ts';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+	import { deserialize } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import { REACTIONS } from '#lib/limits.ts';
 
-	let { message, href, compact = false, target = false, onreply }: {
+	let { message, href, compact = false, target = false, onreply, canReact = false }: {
 		message: MessageView; href: string; compact?: boolean; target?: boolean; onreply?: () => void;
+		/** Signed in and allowed to post here: reactions can be added and taken back. */
+		canReact?: boolean;
 	} = $props();
+
+	// Reactions change on screen at once; the page's next load brings the real counts.
+	let pending = $state<Record<string, boolean>>({});
+	let picking = $state(false);
+	let failed = $state('');
+	const shown = $derived.by(() => {
+		const list = (message.reactions ?? []).map((r) => ({ ...r }));
+		for (const [emoji, on] of Object.entries(pending)) {
+			const r = list.find((x) => x.emoji === emoji);
+			if (r && !!r.viewerReacted !== on) { r.count += on ? 1 : -1; r.viewerReacted = on; }
+			else if (!r && on) list.push({ emoji, count: 1, viewerReacted: true });
+		}
+		return list.filter((r) => r.count > 0);
+	});
+	$effect(() => {
+		// Once the server's counts agree with what was clicked, the local change is no longer needed.
+		const real = message.reactions ?? [];
+		for (const [emoji, on] of Object.entries(pending))
+			if (!!real.find((r) => r.emoji === emoji)?.viewerReacted === on) delete pending[emoji];
+	});
+	async function react(emoji: string, on: boolean) {
+		picking = false;
+		failed = '';
+		pending[emoji] = on;
+		const body = new FormData();
+		for (const [k, v] of Object.entries({ uri: message.uri, did: message.author.did, rkey: message.rkey, emoji, on: String(on) })) body.set(k, v);
+		const res = await fetch('?/react', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } }).catch(() => null);
+		const result = res ? deserialize(await res.text()) : null;
+		if (result?.type !== 'success') {
+			delete pending[emoji];
+			failed = result?.type === 'failure' && typeof result.data?.error === 'string' ? result.data.error : "That reaction didn't go through.";
+			return;
+		}
+		await invalidateAll();
+	}
 
 	const author = $derived(message.author);
 	const hidden = $derived(message.labels?.some((l) => l.val === 'hidden'));
@@ -20,14 +60,14 @@
 	let acts = $state(false);
 	let el: HTMLElement | undefined = $state();
 	function toggle(e: MouseEvent) {
-		if (!onreply || (e.target as Element).closest('a, button, input, textarea, img')) return;
+		if ((!onreply && !canReact) || (e.target as Element).closest('a, button, input, textarea, img')) return;
 		if (getSelection()?.toString()) return;
 		acts = !acts;
 	}
 </script>
 
-<svelte:window onclick={(e) => { if (acts && !el?.contains(e.target as Node)) acts = false; }}
-	onkeydown={(e) => { if (e.key === 'Escape') acts = false; }} />
+<svelte:window onclick={(e) => { if (!el?.contains(e.target as Node)) { acts = false; picking = false; } }}
+	onkeydown={(e) => { if (e.key === 'Escape') { acts = false; picking = false; } }} />
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article class="post" class:compact class:target class:acts id={message.rkey} bind:this={el} onclick={toggle}>
@@ -56,16 +96,34 @@
 				{/if}
 			{/each}
 		{/if}
-		{#if message.reactions?.length}
+		{#if shown.length}
 			<div class="reactions">
-				{#each message.reactions as r (r.emoji)}
-					<span class="reaction" class:mine={r.viewerReacted}>{r.emoji} {r.count}</span>
+				{#each shown as r (r.emoji)}
+					{#if canReact}
+						<button class="reaction" class:mine={r.viewerReacted} aria-pressed={!!r.viewerReacted}
+							title={r.viewerReacted ? 'Take back your reaction' : `React with ${r.emoji}`} onclick={() => react(r.emoji, !r.viewerReacted)}>{r.emoji} {r.count}</button>
+					{:else}
+						<span class="reaction" class:mine={r.viewerReacted}>{r.emoji} {r.count}</span>
+					{/if}
 				{/each}
 			</div>
 		{/if}
+		{#if failed}<p class="failed">{failed}</p>{/if}
 	</div>
-	{#if onreply}
-		<div class="actions"><button onclick={onreply} aria-label="Reply" title="Reply"><Icon name="replyArrow" size={13} /><span class="al">Reply</span></button></div>
+	{#if onreply || canReact}
+		<div class="actions">
+			{#if canReact}
+				<span class="react-wrap">
+					<button onclick={() => (picking = !picking)} aria-label="React" aria-expanded={picking} title="React"><Icon name="smile" size={13} /><span class="al">React</span></button>
+					{#if picking}
+						<span class="picker" role="menu">
+							{#each REACTIONS as e (e)}<button role="menuitem" onclick={() => react(e, !shown.find((r) => r.emoji === e)?.viewerReacted)} aria-label="React with {e}">{e}</button>{/each}
+						</span>
+					{/if}
+				</span>
+			{/if}
+			{#if onreply}<button onclick={onreply} aria-label="Reply" title="Reply"><Icon name="replyArrow" size={13} /><span class="al">Reply</span></button>{/if}
+		</div>
 	{/if}
 </article>
 
@@ -94,6 +152,15 @@
 	.reactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 	.reaction { font-size: 13px; padding: 1px 9px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-variant-numeric: tabular-nums; }
 	.reaction.mine { background: var(--accent-soft); color: var(--accent-text); }
+	button.reaction { border: 1px solid transparent; font: inherit; font-size: 13px; cursor: pointer; }
+	button.reaction:hover { border-color: var(--border); }
+	button.reaction.mine:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+	.failed { margin: 4px 0 0; font-size: 13px; color: var(--danger); }
+	.react-wrap { position: relative; display: inline-flex; }
+	.picker { position: absolute; bottom: calc(100% + 8px); right: -4px; z-index: 6; display: flex; gap: 2px; padding: 4px; border-radius: 10px;
+		background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 14px var(--shadow); }
+	.actions .picker button { font-size: 18px; padding: 3px 5px; line-height: 1; }
+	.post:has(.picker) .actions { opacity: 1; pointer-events: auto; }
 	.actions { position: absolute; bottom: 6px; right: 0; display: flex; gap: 2px; padding: 3px; border-radius: 8px;
 		background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 8px var(--shadow); opacity: 0; pointer-events: none; }
 	.post:hover .actions, .post:focus-within .actions, .post.acts .actions { opacity: 1; pointer-events: auto; }

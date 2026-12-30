@@ -16,11 +16,13 @@
 	import { isMessage } from '#lib/colibri/types.ts';
 	import { displayName } from '#lib/names.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { sendingPosts } from '#lib/sending.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const ch = $derived(data.channel);
 	const canPost = $derived(!!data.viewer && ch.viewer?.canPost !== false);
+	const sending = sendingPosts(() => data.messages, () => data.viewer);
 	let parent = $state<{ uri: string; name: string } | null>(null);
 	let composing = $state(false);
 	const chatHref = $derived(channelHref(ch, true));
@@ -80,16 +82,20 @@
 							<div class="item" class:joined={joins(m, data.messages[i - 1])} class:run={joins(data.messages[i + 1], m)} class:focus={r !== undefined && r === picked}
 								role="presentation" onmouseenter={() => { if (r !== undefined) focused = r; }} onclick={() => { if (r !== undefined) focused = r; }}>
 								<Message message={m} href="{chatHref}#{m.rkey}" compact={joins(m, data.messages[i - 1])}
-									onreply={canPost ? () => { parent = { uri: m.uri, name: displayName(m.author) }; focusBox(); } : undefined} />
+									onreply={canPost ? () => { parent = { uri: m.uri, name: displayName(m.author) }; focusBox(); } : undefined} canReact={canPost} />
 							</div>
 						{/if}
 					{:else}
-						<p class="empty">No messages yet. Say hello.</p>
+						{#if !sending.shown.length}<p class="empty">No messages yet. Say hello.</p>{/if}
+					{/each}
+					{#each sending.shown as m (m.rkey)}
+						<div class="item sending" aria-busy="true"><Message message={m} href="#" /></div>
 					{/each}
 					<div bind:this={chatEnd}></div>
 				</section>
 				{#if canPost}
-					<div class="dock"><Composer inline action="?/send" placeholder="Message {ch.name}/chat" submit="Send" bind:parent bind:textarea={box} error={form?.error} /></div>
+					<div class="dock"><Composer inline action="?/send" placeholder="Message {ch.name}/chat" submit="Send" bind:parent bind:textarea={box} error={form?.error}
+						onsend={(text) => { sending.add(text); tick().then(() => chatEnd?.scrollIntoView({ block: 'end' })); }} onfailed={() => sending.drop()} /></div>
 				{:else if !data.viewer && data.signInEnabled}
 					<p class="hint"><a href="/login?returnTo={encodeURIComponent(chatHref)}">Sign in</a> with your atproto account to join the conversation.</p>
 				{/if}
@@ -143,6 +149,7 @@
 {/if}
 
 <style>
+	.sending { opacity: .55; }
 	.idle { cursor: default; }
 	.new-thread { padding: 0 0 16px; }
 	.chat { padding-bottom: 8px; }
