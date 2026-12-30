@@ -113,13 +113,14 @@ export function getWiki(): Promise<Wiki> {
 			for (const { value: n } of notes) {
 				if (pages.has(n.slug)) continue;
 				const snap = latest.get(n.slug);
+				const content = withoutFrontMatter(snap?.content);
 				pages.set(n.slug, {
 					slug: n.slug,
 					title: snap?.title || n.title || n.slug,
 					url: `${base}/${encodeURIComponent(n.slug)}`,
 					author: did,
-					excerpt: excerpt(snap?.content),
-					content: snap?.content,
+					excerpt: excerpt(content),
+					content,
 					updatedAt: snap?.createdAt ?? n.createdAt
 				});
 			}
@@ -137,7 +138,15 @@ export async function getWikiPage(slug: string) {
 	const page = wiki.pages.find((p) => p.slug === slug);
 	if (!page) return undefined;
 	const md = (page.content ?? '').replace(/^\s*#\s+(.+)\n?/, (line, h: string) => (h.trim() === page.title.trim() ? '' : line));
-	const html = renderMarkdown(md, (s) => `/docs/${encodeURIComponent(s)}`);
+	const html = renderMarkdown(md, (s) => `/wiki/${encodeURIComponent(s)}`);
 	const { content: _, ...rest } = page;
 	return { wiki: { name: wiki.name, url: wiki.url }, page: rest, html };
+}
+
+/** A page's text without what pages moved from Wiki.js carry: YAML front matter (title, tags, dates…) at the
+ *  top, and class tags such as {.is-info} after a paragraph or quote. */
+function withoutFrontMatter(md: string | undefined) {
+	return md
+		?.replace(/^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, '')
+		.replace(/[ \t]*\{\.[\w-]+(?:\s+\.[\w-]+)*\}[ \t]*$/gm, '');
 }

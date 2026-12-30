@@ -8,9 +8,9 @@
 	const recent = $derived(data.wiki.pages.filter((p) => p.updatedAt).toSorted((a, b) => Date.parse(b.updatedAt!) - Date.parse(a.updatedAt!)).slice(0, 4));
 </script>
 
-<svelte:head><title>Docs · {data.community?.name}</title></svelte:head>
+<svelte:head><title>Wiki · {data.community?.name}</title></svelte:head>
 
-<TopBar icon="book" title="docs" description={data.wiki.description}>
+<TopBar icon="book" title="wiki" description={data.wiki.description}>
 	{#snippet actions()}
 		<a class="btn ghost small" href={data.wiki.url} target="_blank" rel="noopener">Open on lichen.wiki</a>
 	{/snippet}
@@ -21,7 +21,7 @@
 		<ul class="pages">
 			{#each data.wiki.pages as p (p.slug)}
 				<li>
-					<a class="row" href="/docs/{encodeURIComponent(p.slug)}">
+					<a class="row" href="/wiki/{encodeURIComponent(p.slug)}">
 						<span class="text">
 							<b>{p.title}</b>
 							{#if p.excerpt}<span class="ex">{p.excerpt}</span>{/if}
@@ -38,7 +38,7 @@
 <Side>
 	<div class="ctx">
 		{#if recent.length}
-			<section><h2>Recently edited</h2><ul>{#each recent as p (p.slug)}<li><a class="grow" href="/docs/{p.slug}">{p.title}</a><time class="n" datetime={p.updatedAt} title={fullDate(p.updatedAt!)}>{age(p.updatedAt!)}</time></li>{/each}</ul></section>
+			<section><h2>Recently edited</h2><ul>{#each recent as p (p.slug)}<li><a class="grow" href="/wiki/{p.slug}">{p.title}</a><time class="n" datetime={p.updatedAt} title={fullDate(p.updatedAt!)}>{age(p.updatedAt!)}</time></li>{/each}</ul></section>
 		{/if}
 		<section><h2>Wiki</h2><p><a href={data.wiki.url} target="_blank" rel="noopener">{data.wiki.name} on lichen.wiki</a></p></section>
 	</div>

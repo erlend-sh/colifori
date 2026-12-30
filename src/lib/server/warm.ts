@@ -15,7 +15,7 @@ async function warm() {
 	try {
 		const [sections, latest] = await Promise.all([forum.getSections(), forum.listThreads({})]);
 		const paths = [
-			'/', '/docs', '/articles', '/links',
+			'/', '/wiki', '/articles', '/links',
 			...sections.flatMap((s) => s.channels).flatMap((c) => [channelHref(c), channelHref(c, true)]),
 			// The threads on the front page are the ones most likely to be opened next.
 			...latest.threads.slice(0, 10).map((t) => threadHref(t))

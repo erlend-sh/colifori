@@ -89,7 +89,7 @@
 					<a class="nav-item" class:on={path.startsWith('/events')} href="/events"><span class="ico"><Icon name="calendar" /></span><span class="lbl">Events</span></a>
 				{/if}
 				{#if data.wiki}
-					<a class="nav-item" class:on={path.startsWith('/docs')} href="/docs"><span class="ico"><Icon name="book" /></span><span class="lbl">Docs</span></a>
+					<a class="nav-item" class:on={path.startsWith('/wiki')} href="/wiki"><span class="ico"><Icon name="book" /></span><span class="lbl">Wiki</span></a>
 				{/if}
 				{#snippet item(c: (typeof everyChannel)[number])}
 					<a class="nav-item" class:on={currentKey === spaceKey(c.space)} href={channelHref(c)}>

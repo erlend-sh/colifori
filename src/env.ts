@@ -10,8 +10,9 @@ export const variables = defineEnvVars({
 	/** The Atmosphere Group (org.atgrp) this forum is paired with, by DID. Optional and additive: its public
 	 *  spaces, such as articles, appear beside the forum. Off unless set (mu socials pairs with did:plc:f7wkcbuhvjld7tb4w2zbdr2y). */
 	ATGRP_GROUP: { schema: (v) => (v === 'off' ? undefined : v || undefined) },
-	/** A lichen.wiki wiki shown as the Docs page: the at:// URI of its wiki.lichen.wiki record. Off unless set. */
-	LICHEN_WIKI: { schema: (v) => (v === 'off' ? undefined : v || undefined) },
+	/** A lichen.wiki wiki shown as the Wiki page: the at:// URI of its wiki.lichen.wiki record. "off" hides it.
+	 *  Defaults to the atproto wiki (lichen.wiki/@atproto.wiki/atprotowiki). */
+	LICHEN_WIKI: { schema: (v) => (v === 'off' ? undefined : v || 'at://did:plc:qpadnazsvauteint4uthqxuc/wiki.lichen.wiki/atprotowiki') },
 	/** The Links page: the at:// URI of a Semble collection (network.cosmik.collection). Off unless set. */
 	SEMBLE_COLLECTION: { schema: (v) => (v === 'off' ? undefined : v || undefined) },
 	/** The Events page: an atmosphere.community-style events page whose event cards are read. "off" hides it. */

@@ -10,10 +10,10 @@
 	const top = $derived(Math.min(...heads.map((h) => h.level)));
 </script>
 
-<svelte:head><title>{data.page.title} · Docs · {data.community?.name}</title></svelte:head>
+<svelte:head><title>{data.page.title} · Wiki · {data.community?.name}</title></svelte:head>
 
 <!-- Pages are read here and edited on lichen.wiki, where the wiki lives. -->
-<TopBar title={data.page.title} under={{ icon: 'book', label: 'docs', href: '/docs' }}>
+<TopBar title={data.page.title} under={{ icon: 'book', label: 'wiki', href: '/wiki' }}>
 	{#snippet actions()}
 		<a class="btn ghost small" href={data.page.url} target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>
 	{/snippet}
