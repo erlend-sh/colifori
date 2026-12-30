@@ -31,6 +31,8 @@ const HIDE = new Set(['HeaderMark', 'EmphasisMark', 'CodeMark', 'LinkMark', 'URL
 class Bullet extends WidgetType { toDOM() { const s = document.createElement('span'); s.className = 'wed-bullet'; s.textContent = '•'; return s; } }
 const hidden = Decoration.replace({});
 const quoteLine = Decoration.line({ class: 'wed-quote' });
+const blankLine = Decoration.line({ class: 'wed-blank' });
+const headLine = Decoration.line({ class: 'wed-h' });
 function liveDecos(view) {
   const b = new RangeSetBuilder();
   const { state } = view;
@@ -40,6 +42,7 @@ function liveDecos(view) {
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(state).iterate({ from, to, enter: (n) => {
       const line = state.doc.lineAt(n.from).number;
+      if (/^ATXHeading[1-6]$/.test(n.name)) out.push([state.doc.lineAt(n.from).from, state.doc.lineAt(n.from).from, headLine]);
       if (n.name === 'Blockquote') { for (let l = line, last = state.doc.lineAt(n.to).number; l <= last; l++) { const ln = state.doc.line(l); out.push([ln.from, ln.from, quoteLine]); } }
       if (active.has(line)) return;
       if (n.name === 'QuoteMark') { let end = n.to; if (state.sliceDoc(end, end + 1) === ' ') end++; out.push([n.from, end, hidden]); return; }
@@ -52,6 +55,13 @@ function liveDecos(view) {
       out.push([n.from, end, hidden]);
     } });
   }
+  // Blank lines between blocks get the page's paragraph gap, not a full line.
+  for (const { from, to } of view.visibleRanges)
+    for (let pos = from; pos <= to; ) {
+      const ln = state.doc.lineAt(pos);
+      if (!ln.text.trim() && !active.has(ln.number)) out.push([ln.from, ln.from, blankLine]);
+      pos = ln.to + 1;
+    }
   out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let last = -1;
   for (const [f, e, d] of out) { if (f < last) continue; b.add(f, e, d); last = e; }
