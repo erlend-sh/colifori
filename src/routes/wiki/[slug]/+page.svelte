@@ -12,10 +12,10 @@
 
 <svelte:head><title>{data.page.title} · Wiki · {data.community?.name}</title></svelte:head>
 
-<!-- Pages are read here and edited on lichen.wiki, where the wiki lives. -->
+<!-- Pages are read here, and can be edited here too, though saving isn't built yet. -->
 <TopBar title={data.page.title} under={{ icon: 'book', label: 'wiki', href: '/wiki' }}>
 	{#snippet actions()}
-		<a class="btn ghost small" href={data.page.url} target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>
+		<a class="btn ghost small" href="/wiki/{encodeURIComponent(data.page.slug)}/edit" title="Edit this page">Edit</a>
 	{/snippet}
 </TopBar>
 
@@ -44,7 +44,7 @@
 </Side>
 
 <style>
-	.doc { padding: 16px 15px 32px; max-width: 72ch; font-size: 15px; line-height: 1.6; }
+	.doc { padding: 16px calc(var(--head-x) + 15px) 32px 15px; font-size: 15px; line-height: 1.6; }
 	.doc :global(:is(h1, h2, h3, h4)) { font-weight: 600; line-height: 1.3; margin: 1.4em 0 0.5em; }
 	.doc :global(h1) { font-size: 1.5em; }
 	.doc :global(h2) { font-size: 1.25em; }
