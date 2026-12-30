@@ -9,6 +9,7 @@
 	import { WEEK, plural, tally, within } from '#lib/context.ts';
 	import { age, fullDate } from '#lib/time.ts';
 	import { tick } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import ThreadList from '#lib/components/ThreadList.svelte';
 	import NotifyBell, { CHANNEL_LEVELS } from '#lib/components/NotifyBell.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
@@ -45,15 +46,16 @@
 	let box: HTMLTextAreaElement | undefined = $state();
 	const focusBox = async () => { await tick(); box?.scrollIntoView({ block: 'center' }); box?.focus(); };
 	let chatEnd: HTMLElement | undefined = $state();
-	let first = true;
+	const toEnd = () => chatEnd?.scrollIntoView({ block: 'end' });
+	// A chat opens at its newest message, unless the link names one, or going back restores where you were. Done
+	// here and not in an effect, because SvelteKit scrolls a new page to its top after effects have run.
+	afterNavigate(({ type, to }) => {
+		if (data.chat && !data.paged && type !== 'popstate' && !to?.url.hash) toEnd();
+	});
 	$effect(() => {
 		data.messages.length;
-		if (data.chat && chatEnd && !data.cursor) {
-			// Follow new messages only when already near the bottom, or on first load.
-			const near = window.innerHeight + window.scrollY > document.body.scrollHeight - 200;
-			if (first || near) chatEnd.scrollIntoView({ block: 'end' });
-			first = false;
-		}
+		// Follow new messages only when already near the bottom.
+		if (data.chat && !data.paged && window.innerHeight + window.scrollY > document.body.scrollHeight - 200) toEnd();
 	});
 </script>
 

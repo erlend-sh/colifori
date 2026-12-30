@@ -21,7 +21,8 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 			: f.listMessages(thread.space, { cursor, oldestFirst: true }),
 		f.getChannel(spaceKey(thread.channel)).catch(() => undefined)
 	]);
-	return { thread, channel, target, ...page };
+	// `cursor` (from the page) leads to the next page; `paged` says this isn't the first one.
+	return { thread, channel, target, paged: !!cursor, ...page };
 };
 
 export const actions: Actions = {
