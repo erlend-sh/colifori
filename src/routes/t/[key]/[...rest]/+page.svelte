@@ -67,7 +67,7 @@
 
 <svelte:window onscroll={checkEnd} onresize={checkEnd} />
 
-<TopBar title={t.name} flush copy={{ icon: 'thread', what: 'thread' }} under={data.channel ? { icon: data.channel.private ? 'lock' : undefined, label: data.channel.name, href: channelHref(data.channel) } : undefined}>
+<TopBar title={t.name} flush copy={{ what: 'thread' }} under={data.channel ? { icon: data.channel.private ? 'lock' : undefined, label: data.channel.name, href: channelHref(data.channel) } : undefined}>
 	{#snippet actions()}
 		{#if data.viewer}<NotifyBell levels={THREAD_LEVELS} level={t.viewer?.muted ? 'muted' : t.viewer?.following ? 'following' : 'normal'} />{/if}
 	{/snippet}

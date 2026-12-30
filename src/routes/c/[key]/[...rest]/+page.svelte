@@ -67,7 +67,7 @@
 </svelte:head>
 
 {#if data.chat}
-	<TopBar title="chat" italic flush copy={{ icon: 'chat', what: 'chat' }} under={{ icon: ch.private ? 'lock' : undefined, label: ch.name, href: channelHref(ch) }}>
+	<TopBar title="chat" italic flush copy={{ what: 'chat' }} under={{ icon: ch.private ? 'lock' : undefined, label: ch.name, href: channelHref(ch) }}>
 		{#snippet actions()}
 			{#if data.viewer}<NotifyBell levels={CHANNEL_LEVELS} level={data.muted ? 'muted' : 'normal'} />{/if}
 		{/snippet}

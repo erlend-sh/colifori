@@ -5,6 +5,9 @@ const optional = (value: string | undefined) => value || undefined;
 export const variables = defineEnvVars({
 	/** The Colibri community this forum shows. */
 	COLIBRI_COMMUNITY: { schema: (v) => v || 'did:plc:b547othf6o3olfn2gbz4vjgd' },
+	/** The community's icon, in place of the one set on Colibri: a URL, or a path under static/. "off" keeps
+	 *  Colibri's. Defaults to the Atmosphere goose for the Atmosphere Dev space. */
+	COMMUNITY_ICON: { schema: optional },
 	/** The community's managing AppView. */
 	COLIBRI_APPVIEW: { schema: (v) => v || 'did:web:api.colibri.social' },
 	/** The Atmosphere Group (org.atgrp) this forum is paired with, by DID. Optional and additive: its public
