@@ -8,6 +8,8 @@
 	import { deserialize } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { REACTIONS } from '#lib/limits.ts';
+	import { searchEmoji } from '#lib/emoji.ts';
+	import { tick } from 'svelte';
 
 	let { message, href, compact = false, target = false, onreply, canReact = false }: {
 		message: MessageView; href: string; compact?: boolean; target?: boolean; onreply?: () => void;
@@ -18,6 +20,33 @@
 	// Reactions change on screen at once; the page's next load brings the real counts.
 	let pending = $state<Record<string, boolean>>({});
 	let picking = $state(false);
+	// The picker's search: type a name (:thumbs or thumbs) for suggestions; arrows pick, Enter reacts.
+	let query = $state('');
+	let found = $state<{ emoji: string; name: string }[]>([]);
+	let sel = $state(0);
+	let searchBox: HTMLInputElement | undefined = $state();
+	$effect(() => {
+		const q = query;
+		if (!q.replace(/:/g, '').trim()) { found = []; return; }
+		let stale = false;
+		searchEmoji(q).then((r) => { if (!stale) { found = r; sel = 0; } });
+		return () => { stale = true; };
+	});
+	async function openPicker() {
+		picking = !picking;
+		query = '';
+		if (picking) { await tick(); searchBox?.focus(); }
+	}
+	function searchKey(e: KeyboardEvent) {
+		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+			e.preventDefault();
+			if (found.length) sel = (sel + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length;
+		} else if (e.key === 'Enter') {
+			e.preventDefault();
+			const pick = found[sel];
+			if (pick) react(pick.emoji, !shown.find((r) => r.emoji === pick.emoji)?.viewerReacted);
+		} else if (e.key === 'Escape') { picking = false; }
+	}
 	let failed = $state('');
 	const shown = $derived.by(() => {
 		const list = (message.reactions ?? []).map((r) => ({ ...r }));
@@ -114,10 +143,25 @@
 		<div class="actions">
 			{#if canReact}
 				<span class="react-wrap">
-					<button onclick={() => (picking = !picking)} aria-label="React" aria-expanded={picking} title="React"><Icon name="smile" size={13} /><span class="al">React</span></button>
+					<button onclick={openPicker} aria-label="React" aria-expanded={picking} title="React"><Icon name="smile" size={13} /><span class="al">React</span></button>
 					{#if picking}
-						<span class="picker" role="menu">
-							{#each REACTIONS as e (e)}<button role="menuitem" onclick={() => react(e, !shown.find((r) => r.emoji === e)?.viewerReacted)} aria-label="React with {e}">{e}</button>{/each}
+						<span class="picker">
+							<input bind:this={searchBox} bind:value={query} onkeydown={searchKey} placeholder=":thumbs_up" aria-label="Find an emoji by name"
+								role="combobox" aria-expanded={found.length > 0} aria-controls="emoji-{message.rkey}" autocomplete="off" spellcheck="false" />
+							{#if query.replace(/:/g, '').trim()}
+								<span class="found" id="emoji-{message.rkey}" role="listbox">
+									{#each found as f, i (f.emoji)}
+										<button role="option" aria-selected={i === sel} class:sel={i === sel} onmouseenter={() => (sel = i)}
+											onclick={() => react(f.emoji, !shown.find((r) => r.emoji === f.emoji)?.viewerReacted)}><span class="fe">{f.emoji}</span><span class="fn">:{f.name}:</span></button>
+									{:else}
+										<span class="none">No emoji by that name</span>
+									{/each}
+								</span>
+							{:else}
+								<span class="quick" role="menu">
+									{#each REACTIONS as e (e)}<button role="menuitem" onclick={() => react(e, !shown.find((r) => r.emoji === e)?.viewerReacted)} aria-label="React with {e}">{e}</button>{/each}
+								</span>
+							{/if}
 						</span>
 					{/if}
 				</span>
@@ -157,9 +201,18 @@
 	button.reaction.mine:hover { border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 	.failed { margin: 4px 0 0; font-size: 13px; color: var(--danger); }
 	.react-wrap { position: relative; display: inline-flex; }
-	.picker { position: absolute; bottom: calc(100% + 8px); right: -4px; z-index: 6; display: flex; gap: 2px; padding: 4px; border-radius: 10px;
-		background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 14px var(--shadow); }
-	.actions .picker button { font-size: 18px; padding: 3px 5px; line-height: 1; }
+	.picker { position: absolute; bottom: calc(100% + 8px); right: -4px; z-index: 6; display: flex; flex-direction: column; gap: 4px; width: 300px; padding: 6px;
+		border-radius: 10px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 4px 14px var(--shadow); }
+	.picker input { width: 100%; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 13px; }
+	.picker input:focus { outline: none; border-color: var(--accent); }
+	.quick { display: flex; justify-content: space-between; }
+	.actions .quick button { font-size: 18px; padding: 3px 5px; line-height: 1; }
+	.found { display: flex; flex-direction: column; }
+	.actions .found button { justify-content: flex-start; gap: 8px; padding: 4px 6px; color: var(--text-2); }
+	.actions .found button.sel { background: var(--surface-2); color: var(--text); }
+	.fe { font-size: 17px; line-height: 1; }
+	.fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+	.none { padding: 4px 6px; font-size: 13px; color: var(--muted); }
 	.post:has(.picker) .actions { opacity: 1; pointer-events: auto; }
 	.actions { position: absolute; bottom: 6px; right: 0; display: flex; gap: 2px; padding: 3px; border-radius: 8px;
 		background: var(--surface); border: 1px solid var(--border); box-shadow: 0 2px 8px var(--shadow); opacity: 0; pointer-events: none; }
