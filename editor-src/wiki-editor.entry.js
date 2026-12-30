@@ -76,7 +76,7 @@ export function mount(root, { doc, pages = [], onChange, onLink }) {
     doc,
     parent: pane,
     extensions: [
-      basicSetup, keymap.of([indentWithTab]), markdown(), EditorView.lineWrapping,
+      basicSetup, keymap.of([indentWithTab]), markdown({ completeHTMLTags: false }), EditorView.lineWrapping,
       autocompletion({ override: [wikiLinks] }), placeholder('Write in markdown…'),
       EditorView.updateListener.of((u) => { if (!u.docChanged) return; clearTimeout(timer); timer = setTimeout(() => { const t = u.state.doc.toString(); render(t); onChange?.(t); }, 120); })
     ]
