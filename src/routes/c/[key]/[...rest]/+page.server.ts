@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { community, forum, signedIn } from '#lib/server/forum.ts';
-import { getMutes, member, postMessage, setMuted } from '#lib/server/member.ts';
-import { readText, writeFailed } from '#lib/server/actions.ts';
+import { getMutes, member, postMessage, setMuted, setReaction } from '#lib/server/member.ts';
+import { readReaction, readText, writeFailed } from '#lib/server/actions.ts';
 import { channelHref, threadHref } from '#lib/colibri/space.ts';
 import { isMessage, type ThreadView } from '#lib/colibri/types.ts';
 import { getWiki, wikiConfigured } from '#lib/server/wiki.ts';
@@ -62,6 +62,20 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 };
 
 export const actions: Actions = {
+	/** Adds or removes the member's reaction to a message here. */
+	react: async ({ locals, params, request }) => {
+		const m = signedIn(locals);
+		const space = (await forum(locals).getChannel(params.key)).space;
+		const input = readReaction(await request.formData());
+		if ('error' in input) return input.error;
+		try {
+			await setReaction(m, space, input.message, input.emoji, input.on);
+		} catch (e) {
+			return writeFailed(e);
+		}
+		return { reacted: true };
+	},
+
 	/** A message in the channel's chat. */
 	send: async ({ locals, params, request }) => {
 		const m = signedIn(locals);

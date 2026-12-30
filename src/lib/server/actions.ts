@@ -1,7 +1,7 @@
 // Form handling shared by the pages that post.
 import { fail, isHttpError } from '@sveltejs/kit';
 import { XrpcError } from './xrpc.ts';
-import { MAX_MESSAGE } from './member.ts';
+import { MAX_EMOJI, MAX_MESSAGE } from './member.ts';
 
 export function readText(data: FormData) {
 	const text = String(data.get('text') ?? '').trim();
@@ -20,4 +20,13 @@ export function writeFailed(e: unknown) {
 	}
 	console.error(e);
 	return fail(500, { error: 'Something went wrong. Try again.' });
+}
+
+/** A reaction form: the message (its URI, author and key), the emoji, and whether to add or remove it. */
+export function readReaction(data: FormData) {
+	const uri = String(data.get('uri') ?? ''), did = String(data.get('did') ?? ''), rkey = String(data.get('rkey') ?? '');
+	const emoji = String(data.get('emoji') ?? '').trim();
+	if (!uri.startsWith('at://') || !did.startsWith('did:') || !/^[\w.:~-]{1,512}$/.test(rkey) || !emoji || emoji.length > MAX_EMOJI)
+		return { error: fail(400, { error: "That reaction couldn't be read." }) };
+	return { message: { uri, did, rkey }, emoji, on: data.get('on') !== 'false' };
 }
