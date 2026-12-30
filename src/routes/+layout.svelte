@@ -75,7 +75,7 @@
 			<a class="side-head" href="/">
 				{#if data.community.picture}<img class="logo" src={data.community.picture} alt="" />
 				{:else}<span class="logo" aria-hidden="true">{data.community.name.slice(0, 1)}</span>{/if}
-				<span class="forum"><b>{data.community.name}</b><small>{page.url.host}</small></span>
+				<span class="forum"><b>{data.community.name}</b></span>
 			</a>
 			<nav aria-label="Channels">
 				<a class="nav-item" class:on={path === '/'} href="/"><span class="ico"><Icon name="home" /></span><span class="lbl">Index</span></a>
@@ -199,8 +199,8 @@
 		background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 15px; }
 	img.logo { border-radius: 8px; background: none; }
 	.forum { display: grid; min-width: 0; line-height: 1.2; }
-	.forum b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.forum small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* Centred on the same line as single-line page titles in the top bar. */
+	.forum b { position: relative; top: -0.5px; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	nav { flex: 1; overflow-y: auto; padding: 10px 8px 16px; }
 	.nav-item { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; color: var(--text-2);
 		font-size: 14px; font-weight: 500; transition: background-color .15s; }
