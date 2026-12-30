@@ -703,7 +703,7 @@ mark { background: var(--whisper-bg); color: inherit; border-radius: 3px; paddin
 
 <script src="mu-site.js"></script>
 <script src="atmo-wiki.js"></script>
-<script src="wiki-editor.js"></script>
+<script type="module">import { mount } from "./wiki-editor.js"; window.WikiEditor = { mount }; if (S.route?.v === 'docedit') render();</script>
 <script>if (SITE === 'atmo') Object.assign(MU_WIKI, ATMO_WIKI);</script>
 <script>
 // ---------- Sample data ----------
