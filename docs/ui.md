@@ -36,9 +36,9 @@ It exists so you always know which space you're in, and on which site, since the
 
 ### Pages
 
-![Index, Articles, Links and Docs at the top of the sidebar](ui/02-pages.png)
+![Index, Articles, Links, Events and Wiki at the top of the sidebar](ui/02-pages.png)
 
-Index (all threads), then Articles, Links, Events and Docs. These are the space's other modalities, each shown only when the space has one set up. Events come from atmosphere.community/events, which gathers them from Smoke Signal and OpenMeet: the next year's events by month, then the past two weeks' dimmed, each linking to its own page, with times in the reader's time zone.
+Index (all threads), then Articles, Links, Events and Wiki. These are the space's other modalities, each shown only when the space has one set up. Events come from atmosphere.community/events, which gathers them from Smoke Signal and OpenMeet: the next year's events by month, then the past two weeks' dimmed, each linking to its own page, with times in the reader's time zone.
 
 They sit above the channels because they cut across all of them.
 

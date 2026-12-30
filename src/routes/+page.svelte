@@ -61,7 +61,7 @@
 				</section>
 			{/if}
 			{#if data.starters.length}
-				<section><h2>New here?</h2><p>{#each data.starters as s, i (s.slug)}{#if i}{' · '}{/if}<a href="/docs/{s.slug}">{s.title}</a>{/each}</p></section>
+				<section><h2>New here?</h2><p>{#each data.starters as s, i (s.slug)}{#if i}{' · '}{/if}<a href="/wiki/{s.slug}">{s.title}</a>{/each}</p></section>
 			{/if}
 		</div>
 	</Side>
