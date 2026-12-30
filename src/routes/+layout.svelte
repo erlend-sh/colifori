@@ -79,6 +79,9 @@
 			</a>
 			<nav aria-label="Channels">
 				<a class="nav-item" class:on={path === '/'} href="/"><span class="ico"><Icon name="home" /></span><span class="lbl">Index</span></a>
+				{#if data.workingGroups}
+					<a class="nav-item" class:on={path.startsWith('/groups')} href="/groups"><span class="ico"><Icon name="groups" /></span><span class="lbl">Working groups</span></a>
+				{/if}
 				{#if data.group}
 					<a class="nav-item" class:on={path.startsWith('/articles')} href="/articles"><span class="ico"><Icon name="article" /></span><span class="lbl">Articles</span></a>
 				{/if}
