@@ -31,6 +31,13 @@ function load() {
 	return entries;
 }
 
+/** The emoji with exactly this name or alias, if any. Discourse also writes slightly different names
+ *  (thumbsup, slight_smile, white_check_mark), which the aliases cover for the common ones. */
+export async function emojiByName(name: string): Promise<string | undefined> {
+	const n = name.toLowerCase();
+	return (await load()).find((e) => e.names.includes(n))?.emoji;
+}
+
 /** Up to `max` emoji for what was typed, with or without the colons: whole names, then names that start
  *  with it, then a word in the name that does, then names that contain it. */
 export async function searchEmoji(typed: string, max = 8): Promise<{ emoji: string; name: string }[]> {

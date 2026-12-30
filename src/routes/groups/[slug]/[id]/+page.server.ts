@@ -1,16 +1,19 @@
-import { error } from '@sveltejs/kit';
-import { getGroup, groupsConfigured } from '#lib/server/working-groups.ts';
-import { renderMarkdown } from '#lib/server/markdown.ts';
+import { error, redirect } from '@sveltejs/kit';
+import { getGroup, getTopic, groupsConfigured, listGroups } from '#lib/server/working-groups.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
-	const group = groupsConfigured() ? getGroup(params.slug) : undefined;
-	const thread = group?.threads.find((t) => String(t.id) === params.id);
-	if (!group || !thread) error(404, 'No such thread');
-	// Posts the snapshot kept in full are Discourse's markdown; its heading anchors (#p-4696-…-1) came along in the text.
-	const posts = thread.posts.map(({ text, ...p }) => ({
-		...p,
-		html: text ? renderMarkdown(text.replace(/#p-\d+-[\w-]*?-\d+(?![\d-])/g, ''), (s) => `#${s}`) : undefined
-	}));
-	return { group: { slug: group.slug, name: group.name }, thread: { ...thread, posts } };
+export const load: PageServerLoad = async ({ params }) => {
+	if (!groupsConfigured() || !/^\d+$/.test(params.id)) error(404, 'Not found');
+	const [group, topic] = await Promise.all([
+		getGroup(params.slug),
+		getTopic(+params.id).catch(() => error(404, 'No such thread'))
+	]);
+	if (!group) error(404, 'No such working group');
+	// A thread moved to another working group is shown under that one.
+	if (topic.categoryId !== group.id) {
+		const other = (await listGroups()).find((g) => g.id === topic.categoryId);
+		if (other) redirect(301, `/groups/${other.slug}/${topic.id}`);
+		error(404, 'No such thread in this working group');
+	}
+	return { group: { slug: group.slug, name: group.name }, topic };
 };

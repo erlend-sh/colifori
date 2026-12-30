@@ -1,17 +1,16 @@
 import { error } from '@sveltejs/kit';
-import { getGroup, groupsConfigured } from '#lib/server/working-groups.ts';
+import { getGroup, groupMembers, groupTopics, groupsConfigured } from '#lib/server/working-groups.ts';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ params }) => {
-	const group = groupsConfigured() ? getGroup(params.slug) : undefined;
+export const load: PageServerLoad = async ({ params }) => {
+	if (!groupsConfigured()) error(404, 'Not found');
+	const group = await getGroup(params.slug).catch((e) => error(502, `The forum couldn't be read: ${e.message}`));
 	if (!group) error(404, 'No such working group');
-	const { threads, ...rest } = group;
-	return {
-		group: rest,
-		threads: threads.map((t) => ({
-			id: t.id, title: t.title, total: t.total, lastAt: t.lastAt,
-			people: [...new Set(t.posts.map((p) => p.author))].slice(0, 5)
-		})),
-		people: [...new Set(threads.flatMap((t) => t.posts.map((p) => p.author)))]
-	};
+	const [topics, members] = await Promise.all([
+		groupTopics(group).catch((e) => error(502, `The forum couldn't be read: ${e.message}`)),
+		group.memberGroup ? groupMembers(group.memberGroup).catch(() => undefined) : undefined
+	]);
+	// Without a member group, the people posting stand in for its members.
+	const posting = [...new Map(topics.flatMap((t) => t.people).map((p) => [p.username, p])).values()];
+	return { group, topics, members, posting };
 };

@@ -1,61 +1,129 @@
-// Working groups, a prototype. They will be Atmosphere Groups, but too few people are on those yet, so
-// for now the groups and their threads come from a snapshot of the old Atmosphere Discourse forum
-// (forum.atmosphere.community, now offline): its Working Groups and Lexicon Community categories, with
-// their threads as they stood in October 2026. Member counts are made up, and so are the last three
-// groups, which the forum never had. Nothing here is written anywhere.
+// Working groups, a prototype. They will be Atmosphere Groups, but too few people are on those yet, so for
+// now they are the working groups of the Atmosphere's Discourse forum, read through its public JSON API:
+// the subcategories of its Working Groups category, and Lexicon Community with its working subcategories.
+// Member counts come from the forum's groups where a working group has one; elsewhere the page counts the
+// people posting. Nothing is written back.
 import { WORKING_GROUPS } from '$app/env/private';
-import snapshot from './data/wg-discourse.json';
+import { cached } from './xrpc.ts';
+import { renderMarkdown } from './markdown.ts';
+import { emojiByName } from '#lib/emoji.ts';
 
 export const groupsConfigured = () => !!WORKING_GROUPS;
+const base = () => WORKING_GROUPS!.replace(/\/+$/, '');
 
-export interface GroupPost {
-	/** The poster's Discourse username: an atproto handle for most people, who signed in with atproto. */
-	author: string;
-	at: string;
-	/** The post's text, where the snapshot kept it… */
-	text?: string;
-	/** …otherwise its first line and a summary. */
-	quote?: string;
-	summary?: string;
-	likes?: number;
-	/** The post number it replies to. */
-	replyTo?: number;
+/** Which categories count as working groups: every subcategory of these parents, minus a few that aren't
+ *  groups, plus these categories themselves. */
+const PARENTS = ['wg', 'lexicon-community'];
+const SKIP = new Set(['lexicon-community-templates', 'lc-faq']);
+const ALSO = ['lexicon-community'];
+/** The forum's member groups behind some working groups, by category slug. */
+const MEMBER_GROUPS: Record<string, string> = { privatedatawg: 'PrivateDataWG', 'games-wg': 'gameswg', 'books-wg': 'BooksWG' };
+/** Better blurbs where the forum's own is empty or only a welcome line. */
+const BLURBS: Record<string, string> = {
+	'community-standards-wg': 'Shared conventions for groups and communities on atproto: membership, roles, moderation hand-offs and how community records are structured, so forums, chats and feeds can interoperate cleanly.',
+	'attested-network': 'Exploring attestations as a building block: signed statements one account makes about another, from verification badges to credentials, and how apps can discover, display and decide to trust them.',
+	crdts: 'Collaborative editing on atproto using CRDTs: how documents that many people edit together are stored, synced and merged across repos.'
+};
+
+export interface Person { username: string; name?: string; avatar?: string }
+export interface WorkingGroup { id: number; slug: string; name: string; blurb: string; topicCount: number; color?: string; memberGroup?: string; url: string }
+export interface TopicRow { id: number; slug: string; title: string; posts: number; likes: number; lastAt: string; pinned: boolean; closed: boolean; people: Person[] }
+
+async function get<T>(path: string): Promise<T> {
+	const res = await fetch(`${base()}${path}`, { headers: { accept: 'application/json' }, redirect: 'follow' });
+	if (!res.ok) throw new Error(`The forum answered ${res.status} for ${path}`);
+	return res.json() as Promise<T>;
 }
-export interface GroupThread { id: number; title: string; posts: GroupPost[]; total: number; lastAt: string }
-export interface WorkingGroup { slug: string; name: string; blurb: string; members: number; madeUp?: boolean; threads: GroupThread[] }
 
-const GROUPS: { name: string; blurb: string; members: number; madeUp?: boolean }[] = [
-	{ name: 'Lexicon Community', members: 156, blurb: 'General discussion of lexicon design and shared schemas: naming, versioning, and when to reuse an existing lexicon or publish your own. Ask for a review here before you ship a new record type.' },
-	{ name: 'ATGeo', members: 34, blurb: "Places, check-ins and maps on atproto. We work on shared lexicons for locations, venues and geodata, so travel, event and local discovery apps can read each other's records instead of starting over." },
-	{ name: 'WG Books', members: 27, blurb: 'A shared lexicon for books and reading: works, editions, reviews and reading lists, drafted together by people building reading apps so their records can travel across the whole Atmosphere.' },
-	{ name: 'WG Private Data', members: 48, blurb: "Designing how atproto handles data that shouldn't be public: permissioned records, access control and encrypted storage on the PDS. We review proposals, compare prototypes and draft lexicons together." },
-	{ name: 'Attested Network', members: 29, blurb: 'Exploring attestations as a building block: signed statements one account makes about another, from verification badges to credentials, and how apps can discover, display and decide to trust them.' },
-	{ name: 'WG Community Standards', members: 63, blurb: 'Shared conventions for groups and communities on atproto: membership, roles, moderation hand-offs and how community records are structured, so forums, chats and feeds can interoperate cleanly.' },
-	{ name: 'ATP IETF Mailing List', members: 112, blurb: 'Mirror of the IETF atp mailing list, where the protocol is being standardised. Follow drafts, session schedules and working group discussion here.' },
-	{ name: 'WG E2EE', members: 37, madeUp: true, blurb: 'End-to-end encrypted messaging for atproto. We compare MLS and other approaches, work through key management across PDSes and devices, and sketch what encrypted DMs and group chats could look like.' },
-	{ name: 'WG Games', members: 41, madeUp: true, blurb: 'Lexicons and infrastructure for games on atproto: player profiles, achievements, scores and game records that travel between apps. Builders of games, launchers and trackers are all welcome here.' },
-	{ name: 'WG CRDTs on Atproto', members: 22, madeUp: true, blurb: 'Collaborative editing on atproto using CRDTs. How should documents that many people edit together be stored, synced and merged across repos? We share libraries, experiments and lexicon drafts.' }
-];
+const avatarOf = (template?: string) =>
+	template ? (template.startsWith('http') ? '' : base()) + template.replace('{size}', '48') : undefined;
 
-interface SnapPost { u: string; at: string; q?: string | null; s?: string; text?: string; likes?: number; re?: number }
-interface SnapThread { id: number; ch: string; title: string; total: number; last: string; posts: SnapPost[] }
+interface Cat { id: number; slug: string; name: string; description_text?: string; topic_count: number; color?: string; read_restricted?: boolean; subcategory_list?: Cat[] }
 
-const slugOf = (name: string) => name.toLowerCase().replace(/^wg /, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** The working groups, in the forum's order. Cached for ten minutes. */
+export function listGroups(): Promise<WorkingGroup[]> {
+	return cached(`wg:list:${base()}`, 600_000, async () => {
+		const { category_list } = await get<{ category_list: { categories: Cat[] } }>('/categories.json?include_subcategories=true');
+		const out: WorkingGroup[] = [];
+		const add = (c: Cat) => {
+			if (c.read_restricted || SKIP.has(c.slug) || out.some((g) => g.id === c.id)) return;
+			const own = (c.description_text ?? '').trim();
+			out.push({
+				id: c.id, slug: c.slug, name: c.name, topicCount: c.topic_count, color: c.color ? `#${c.color}` : undefined,
+				blurb: BLURBS[c.slug] ?? (own.length > 40 && !/^welcome to/i.test(own) ? own : own || 'A working group on the Atmosphere forum.'),
+				memberGroup: MEMBER_GROUPS[c.slug], url: `${base()}/c/${c.slug}/${c.id}`
+			});
+		};
+		for (const parent of category_list.categories.filter((c) => PARENTS.includes(c.slug))) {
+			if (ALSO.includes(parent.slug)) add(parent);
+			for (const sub of parent.subcategory_list ?? []) add(sub);
+		}
+		return out;
+	});
+}
 
-const all: WorkingGroup[] = GROUPS.map((g) => ({
-	...g,
-	slug: slugOf(g.name),
-	threads: (snapshot as SnapThread[])
-		.filter((t) => t.ch === g.name)
-		.map((t) => ({
-			id: t.id,
-			title: t.title,
-			total: t.total,
-			lastAt: t.last,
-			posts: t.posts.map((p) => ({ author: p.u, at: p.at, text: p.text, quote: p.q ?? undefined, summary: p.s, likes: p.likes, replyTo: p.re }))
-		}))
-		.sort((a, b) => b.lastAt.localeCompare(a.lastAt))
-}));
+export async function getGroup(slug: string) {
+	return (await listGroups()).find((g) => g.slug === slug);
+}
 
-export const listGroups = () => all;
-export const getGroup = (slug: string) => all.find((g) => g.slug === slug);
+/** Member counts and a few faces, for the working groups backed by a forum group. */
+export function groupMembers(name: string) {
+	return cached(`wg:members:${base()}:${name}`, 600_000, async () => {
+		const body = await get<{ members: { username: string; name?: string; avatar_template?: string }[]; meta: { total: number } }>(`/groups/${encodeURIComponent(name)}/members.json?limit=12`);
+		return { total: body.meta.total, people: body.members.map((m) => ({ username: m.username, name: m.name || undefined, avatar: avatarOf(m.avatar_template) })) };
+	});
+}
+
+interface ListUser { id: number; username: string; name?: string; avatar_template?: string }
+interface ListTopic { id: number; slug: string; title: string; posts_count: number; like_count: number; last_posted_at: string; pinned: boolean; closed: boolean; visible: boolean; category_id: number; posters: { user_id: number }[] }
+
+/** A working group's latest topics (the forum's first page, 30). Cached for two minutes. */
+export function groupTopics(g: WorkingGroup): Promise<TopicRow[]> {
+	return cached(`wg:topics:${base()}:${g.id}`, 120_000, async () => {
+		const body = await get<{ users: ListUser[]; topic_list: { topics: ListTopic[] } }>(`/c/${g.id}.json`);
+		const users = new Map(body.users.map((u) => [u.id, { username: u.username, name: u.name || undefined, avatar: avatarOf(u.avatar_template) }]));
+		return body.topic_list.topics
+			.filter((t) => t.visible && t.category_id === g.id && !/^about the /i.test(t.title))
+			.map((t) => ({
+				id: t.id, slug: t.slug, title: t.title, posts: t.posts_count, likes: t.like_count, lastAt: t.last_posted_at,
+				pinned: t.pinned, closed: t.closed, people: t.posters.flatMap((p) => users.get(p.user_id) ?? []).slice(0, 5)
+			}));
+	});
+}
+
+interface RawPost { id: number; username: string; name?: string; avatar_template?: string; created_at: string; post_number: number; reply_to_post_number: number | null; raw?: string; hidden?: boolean; deleted_at?: string | null; post_type: number; actions_summary?: { id: number; count?: number }[]; like_count?: number }
+
+/** A topic and its first posts (the forum's first page, 20), each rendered from its markdown. Cached for two minutes. */
+export function getTopic(id: number) {
+	return cached(`wg:topic:${base()}:${id}`, 120_000, async () => {
+		const t = await get<{ id: number; slug: string; title: string; posts_count: number; category_id: number; post_stream: { posts: RawPost[] } }>(`/t/${id}.json?include_raw=true`);
+		const posts = await Promise.all(
+			t.post_stream.posts
+				.filter((p) => p.post_type === 1 && !p.hidden && !p.deleted_at)
+				.map(async (p) => ({
+					id: p.id, number: p.post_number, replyTo: p.reply_to_post_number ?? undefined, at: p.created_at,
+					author: { username: p.username, name: p.name || undefined, avatar: avatarOf(p.avatar_template) } satisfies Person,
+					likes: p.like_count ?? p.actions_summary?.find((a) => a.id === 2)?.count ?? 0,
+					html: renderMarkdown(await emojify(fromBBCode(p.raw ?? '')), (s) => `#${s}`)
+				}))
+		);
+		return { id: t.id, slug: t.slug, title: t.title, total: t.posts_count, categoryId: t.category_id, url: `${base()}/t/${t.slug}/${t.id}`, posts };
+	});
+}
+
+/** Discourse's [quote="name, post:3, topic:9"]…[/quote] as a markdown quote, and its [details=…] blocks opened out. */
+function fromBBCode(md: string) {
+	return md
+		.replace(/\[quote(?:="([^",\]]*)[^\]]*")?\]\s*([\s\S]*?)\s*\[\/quote\]/g, (_, who: string | undefined, body: string) =>
+			`\n${who ? `> **${who}:**\n>\n` : ''}${body.split('\n').map((l) => `> ${l}`).join('\n')}\n`)
+		.replace(/\[details(?:="([^"]*)")?\]/g, (_, title?: string) => (title ? `\n**${title}**\n` : '\n'))
+		.replace(/\[\/details\]/g, '\n');
+}
+
+/** Discourse's :shortcode: emoji as the emoji themselves; ones it doesn't know stay as typed. */
+async function emojify(md: string) {
+	const names = [...new Set([...md.matchAll(/:([a-z0-9_+-]+):/g)].map((m) => m[1]))];
+	if (!names.length) return md;
+	const found = new Map(await Promise.all(names.map(async (n) => [n, await emojiByName(n)] as const)));
+	return md.replace(/:([a-z0-9_+-]+):/g, (all, n: string) => found.get(n) ?? all);
+}
