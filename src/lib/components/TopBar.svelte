@@ -11,7 +11,7 @@
 	type Small = { icon?: IconName; label: string; href: string };
 	let { icon, title, href, description, pills, actions, under, flush = false, italic = false, copy }: {
 		icon?: IconName; title: string; href?: string; description?: string; pills?: Snippet; actions?: Snippet;
-		under?: Small; flush?: boolean; italic?: boolean; copy?: { icon: IconName; what: string };
+		under?: Small; flush?: boolean; italic?: boolean; copy?: { what: string };
 	} = $props();
 	let copied = $state(false);
 	async function copyLink() {
@@ -27,7 +27,7 @@
 			<div class="stack" class:flush>
 				<div class="line">
 					<h1><span class="tt" {title}>{#if italic}<em>{title}</em>{:else}{title}{/if}</span></h1>
-					{#if copy}<button class="copy" class:copied type="button" onclick={copyLink} aria-label="Copy link to this {copy.what}" title={copied ? 'Copied' : `Copy link to this ${copy.what}`}><Icon name={copy.icon} />{#if copied}<span>copied</span>{/if}</button>{/if}
+					{#if copy}<button class="copy" class:copied type="button" onclick={copyLink} aria-label="Copy link to this {copy.what}" title={copied ? 'Copied' : `Copy link to this ${copy.what}`}><Icon name="link" />{#if copied}<span>copied</span>{/if}</button>{/if}
 				</div>
 				{@render small(under)}
 			</div>
