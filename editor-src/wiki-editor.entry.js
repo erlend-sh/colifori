@@ -95,7 +95,7 @@ export function mount(root, { doc, pages = [], onChange, mode = 'live', onMode }
   root.innerHTML = '';
   const bar = document.createElement('div'); bar.className = 'wed-bar';
   const pane = document.createElement('div'); pane.className = 'wed-pane';
-  root.append(bar, pane);
+  root.append(pane, bar);
   const wikiLinks = (ctx) => {
     const m = ctx.matchBefore(/\[\[[^[\]\n]*$/);
     if (!m) return null;
