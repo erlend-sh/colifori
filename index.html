@@ -62,27 +62,31 @@ svg { flex: none; }
 .mu-by { color: var(--mute); font-size: 12.5px; display: inline-flex; gap: 4px; align-items: center; }
 .mu-age { color: var(--mute); font-size: 13px; justify-self: end; font-variant-numeric: tabular-nums; }
 .mu-doc { max-width: 72ch; font-size: 15px; line-height: 1.6; }
-/* The wiki editor: toolbar, then the markdown source and its preview side by side, filling the body. */
-.page.wed-page { padding-top: 0; padding-bottom: 0; max-width: none; }
-.wed { display: flex; flex-direction: column; height: calc(100vh - 66px - 8px); }
-.wed-bar { display: flex; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* The wiki editor: one pane, as on lichen.wiki. Live mode reads like the page; Source shows the plain markdown. */
+.page.wed-page { padding-top: 0; padding-bottom: 0; }
+.wed { display: flex; flex-direction: column; height: calc(100vh - 66px - 8px); max-width: 72ch; }
+.wed-bar { display: flex; align-items: center; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .wed-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--mute); cursor: pointer; }
-.wed-btn:hover { background: var(--hover, rgba(0,0,0,.05)); color: var(--ink); }
+.wed-btn:hover { background: var(--hover); color: var(--ink); }
 .wed-btn svg { width: 16px; height: 16px; }
-.wed-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
-.wed-pane { min-height: 0; overflow: auto; }
-.wed-pane:first-child { border-right: 1px solid var(--line); }
-.wed-pane .cm-editor { height: 100%; font-size: 14px; color: var(--ink); }
-.wed-pane .cm-content { caret-color: var(--ink); }
+.wed-modes { margin-left: auto; display: inline-flex; padding: 2px; border-radius: 7px; background: var(--sunken); }
+.wed-mode { border: 0; background: none; padding: 3px 10px; border-radius: 5px; font: inherit; font-size: 12.5px; color: var(--mute); cursor: pointer; }
+.wed-mode[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px var(--shadow); }
+.wed-pane { flex: 1; min-height: 0; overflow: auto; }
+.wed-pane .cm-editor { min-height: 100%; font-size: 15px; color: var(--ink); }
+.wed-pane .cm-editor.cm-focused { outline: none; }
+.wed-pane .cm-scroller { font-family: var(--body); line-height: 1.6; }
+.wed-pane .cm-content { padding: 14px 0 40px; caret-color: var(--ink); }
+.wed-pane .cm-line { padding: 0; }
+.wed-pane .cm-activeLine { background: none; }
+.wed-pane.wed-source .cm-scroller { font-family: var(--mono); font-size: 13.5px; line-height: 1.55; }
+.wed-pane.wed-source .cm-activeLine { background: color-mix(in srgb, var(--mute) 6%, transparent); }
 .wed-pane .cm-cursor { border-left-color: var(--ink); }
 .wed-pane .cm-selectionBackground, .wed-pane .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
-.wed-pane .cm-tooltip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
-.wed-pane .cm-editor.cm-focused { outline: none; }
-.wed-pane .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.55; }
-.wed-pane .cm-gutters { background: none; border-right: 0; color: var(--mute); opacity: .6; }
-.wed-pane .cm-activeLine, .wed-pane .cm-activeLineGutter { background: color-mix(in srgb, var(--mute) 6%, transparent); }
-.wed-pane-preview { padding: 0 0 40px 24px; }
-.wed-pane-header { position: sticky; top: 0; padding: 10px 0 6px; background: var(--bg, #fff); font-size: 11px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); }
+.wed-pane .cm-tooltip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+.wed-pane .cm-placeholder { color: var(--mute); }
+.wed-bullet { color: var(--mute); }
+.wed-pane .cm-line.wed-quote { border-left: 3px solid var(--line); padding-left: 12px; color: var(--ink-2); }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
 .mu-doc h1, .mu-doc h2, .mu-doc h3 { font-weight: 600; line-height: 1.3; margin: 1.4em 0 .5em; }
 .mu-doc h1 { font-size: 1.5em; } .mu-doc h2 { font-size: 1.25em; } .mu-doc h3 { font-size: 1.1em; }
@@ -683,10 +687,6 @@ mark { background: var(--whisper-bg); color: inherit; border-radius: 3px; paddin
   .list .t .tt { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
   .post { grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; }
   .event { padding-left: 46px; }
-  .wed { height: auto; }
-  .wed-split { grid-template-columns: 1fr; }
-  .wed-pane:first-child { border-right: 0; border-bottom: 1px solid var(--line); max-height: 60vh; }
-  .wed-pane-preview { padding-left: 0; }
   .actions { position: static; box-shadow: none; border: 0; padding: 0; margin-top: 6px; grid-column: 2; justify-self: end; background: none; }
   .msg .actions { display: none; }
 }
@@ -1835,7 +1835,7 @@ function ctxFor(r) {
       h += ctxBlock('History', `<p>Edited ${agoText(ago)} by @${esc(pg.by)} on <a href="${esc(pg.url)}" target="_blank" rel="noopener">lichen.wiki</a></p>`);
     }
   } else if (r.v === 'docedit') {
-    h += ctxBlock('Markdown', `<p>**bold**, *italic*, ## heading, [text](url). Type [[ to link another page.</p>`);
+    h += ctxBlock('Markdown', `<p>**bold**, *italic*, ## heading, [text](url). Type [[ to link another page. Live formats as you type; Source shows the plain text.</p>`);
     h += ctxBlock('Saving', `<p>Not built yet: your changes stay in this tab. To publish them, <a href="${esc(MU_WIKI.pages.find((x) => x.slug === r.slug)?.url ?? MU_WIKI.url)}" target="_blank" rel="noopener">edit on lichen.wiki</a>.</p>`);
   } else if (r.v === 'docs' && typeof MU_WIKI !== 'undefined') {
     const recent = [...MU_WIKI.pages].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
@@ -1884,7 +1884,8 @@ function mountEditor(slug) {
       doc: DRAFTS[slug] ?? p.md ?? '',
       pages: MU_WIKI.pages.filter((x) => x.slug !== '_sidebar').map((x) => ({ slug: x.slug, title: x.title })),
       onChange: (t) => { const was = DRAFTS[slug] !== undefined && DRAFTS[slug] !== p.md; DRAFTS[slug] = t; if (was !== (t !== p.md)) { const f = ED?.inst.view.hasFocus; render(); if (f) ED.inst.view.focus(); } },
-      onLink: (s) => go({ v: 'doc', slug: s })
+      mode: S.wedMode || 'live',
+      onMode: (m) => { S.wedMode = m; }
     });
     ED = { slug, el, inst };
   }

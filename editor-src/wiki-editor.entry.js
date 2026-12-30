@@ -1,15 +1,66 @@
-// A wiki page editor like lichen.wiki's: CodeMirror 6 with markdown, a small toolbar
-// (bold, italic, heading, link, image), [[ page-link completion, and a live preview beside it.
-import { EditorView, basicSetup } from 'codemirror';
-import { keymap, placeholder } from '@codemirror/view';
-import { indentWithTab } from '@codemirror/commands';
+// A wiki page editor like lichen.wiki's: one pane of CodeMirror 6 with markdown. In Live mode
+// (the default) markdown formats in place as you type, and its marks (**, #, [](url)) only show
+// on the line you're editing; Source mode shows the plain text. A small toolbar (bold, italic,
+// heading, link, image) and [[ page-link completion sit on top.
+import { EditorView, minimalSetup } from 'codemirror';
+import { keymap, placeholder, Decoration, ViewPlugin, WidgetType, drawSelection, highlightActiveLine } from '@codemirror/view';
+import { Compartment, RangeSetBuilder } from '@codemirror/state';
+import { indentWithTab, history, historyKeymap, defaultKeymap } from '@codemirror/commands';
 import { markdown } from '@codemirror/lang-markdown';
-import { autocompletion } from '@codemirror/autocomplete';
-import { Marked } from 'marked';
+import { syntaxTree, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
+import { autocompletion, closeBrackets } from '@codemirror/autocomplete';
+import { tags as t } from '@lezer/highlight';
 
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const md = new Marked({ gfm: true, breaks: false });
-md.use({ renderer: { html: ({ text }) => esc(text) } });
+const style = HighlightStyle.define([
+  { tag: t.heading1, fontSize: '1.6em', fontWeight: '700' },
+  { tag: t.heading2, fontSize: '1.35em', fontWeight: '650' },
+  { tag: t.heading3, fontSize: '1.15em', fontWeight: '650' },
+  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: '650' },
+  { tag: t.strong, fontWeight: '700' },
+  { tag: t.emphasis, fontStyle: 'italic' },
+  { tag: t.strikethrough, textDecoration: 'line-through' },
+  { tag: t.link, color: 'var(--accent)' },
+  { tag: t.url, color: 'var(--mute)' },
+  { tag: t.monospace, fontFamily: 'var(--mono, monospace)', fontSize: '.9em', background: 'var(--sunken)', borderRadius: '3px' },
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: 'var(--mute)' },
+  { tag: t.quote, color: 'var(--ink-2)' }
+]);
+
+// Live mode: hide the marks of a construct unless the cursor is on one of its lines.
+const HIDE = new Set(['HeaderMark', 'EmphasisMark', 'CodeMark', 'LinkMark', 'URL', 'StrikethroughMark']);
+class Bullet extends WidgetType { toDOM() { const s = document.createElement('span'); s.className = 'wed-bullet'; s.textContent = '•'; return s; } }
+const hidden = Decoration.replace({});
+const quoteLine = Decoration.line({ class: 'wed-quote' });
+function liveDecos(view) {
+  const b = new RangeSetBuilder();
+  const { state } = view;
+  const active = new Set();
+  if (view.hasFocus) for (const r of state.selection.ranges) for (let l = state.doc.lineAt(r.from).number; l <= state.doc.lineAt(r.to).number; l++) active.add(l);
+  const out = [];
+  for (const { from, to } of view.visibleRanges) {
+    syntaxTree(state).iterate({ from, to, enter: (n) => {
+      const line = state.doc.lineAt(n.from).number;
+      if (n.name === 'Blockquote') { for (let l = line, last = state.doc.lineAt(n.to).number; l <= last; l++) { const ln = state.doc.line(l); out.push([ln.from, ln.from, quoteLine]); } }
+      if (active.has(line)) return;
+      if (n.name === 'QuoteMark') { let end = n.to; if (state.sliceDoc(end, end + 1) === ' ') end++; out.push([n.from, end, hidden]); return; }
+      if (n.name === 'ListMark' && /^[-*+]$/.test(state.sliceDoc(n.from, n.to))) { out.push([n.from, n.to, Decoration.replace({ widget: new Bullet() })]); return; }
+      if (!HIDE.has(n.name)) return;
+      if (n.name === 'URL' && n.node.parent?.name !== 'Link' && n.node.parent?.name !== 'Image') return;
+      let end = n.to;
+      if (n.name === 'HeaderMark' && state.sliceDoc(end, end + 1) === ' ') end++;
+      // A link's "(url)": hide the brackets around the URL too.
+      out.push([n.from, end, hidden]);
+    } });
+  }
+  out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let last = -1;
+  for (const [f, e, d] of out) { if (f < last) continue; b.add(f, e, d); last = e; }
+  return b.finish();
+}
+const live = ViewPlugin.fromClass(class {
+  constructor(v) { this.decorations = liveDecos(v); }
+  update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) this.decorations = liveDecos(u.view); }
+}, { decorations: (v) => v.decorations });
 
 function wrap(view, before, after) {
   const { from, to } = view.state.selection.main;
@@ -39,52 +90,52 @@ const TOOLS = [
   ['Image', svg('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>'), (v) => wrap(v, '![', '](image url)')]
 ];
 
-/** Mounts the editor in `root`. pages: [{slug, title}] for [[ completion. onLink(slug) for links in the preview. */
-export function mount(root, { doc, pages = [], onChange, onLink }) {
+/** Mounts the editor in `root`. pages: [{slug, title}] for [[ completion. mode: 'live' or 'source'. */
+export function mount(root, { doc, pages = [], onChange, mode = 'live', onMode }) {
   root.innerHTML = '';
   const bar = document.createElement('div'); bar.className = 'wed-bar';
-  const split = document.createElement('div'); split.className = 'wed-split';
   const pane = document.createElement('div'); pane.className = 'wed-pane';
-  const side = document.createElement('div'); side.className = 'wed-pane wed-pane-preview';
-  side.innerHTML = '<div class="wed-pane-header">Preview</div>';
-  const preview = document.createElement('div'); preview.className = 'wed-preview mu-doc';
-  side.appendChild(preview); split.append(pane, side); root.append(bar, split);
-
-  const render = (text) => {
-    const html = md.parse(text.replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (m, s, label) => `[${label || s}](#wiki:${encodeURIComponent(s.trim())})`));
-    preview.innerHTML = html;
-  };
-  preview.addEventListener('click', (e) => {
-    const a = e.target.closest('a'); if (!a) return;
-    const h = a.getAttribute('href') || '';
-    e.preventDefault();
-    if (h.startsWith('#wiki:') && onLink) onLink(decodeURIComponent(h.slice(6)));
-    else if (/^\/([a-z]{2}\/)?wiki\//.test(h) && onLink) onLink(decodeURIComponent(h.replace(/[#?].*$/, '').replace(/\/+$/, '').split('/').pop()));
-    else if (/^https?:/.test(h)) window.open(h, '_blank', 'noopener');
-  });
+  root.append(bar, pane);
   const wikiLinks = (ctx) => {
     const m = ctx.matchBefore(/\[\[[^[\]\n]*$/);
     if (!m) return null;
     return { from: m.from + 2, options: pages.map((p) => ({ label: p.slug, detail: p.title, apply: (view, c, from, to) => {
       const close = view.state.sliceDoc(to, to + 2) === ']]';
-      const insert = close ? p.slug : `${p.slug}]]`;
-      view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + p.slug.length + 2 } });
+      view.dispatch({ changes: { from, to, insert: close ? p.slug : `${p.slug}]]` }, selection: { anchor: from + p.slug.length + 2 } });
     } })), validFor: /^[^[\]\n]*$/ };
   };
+  const liveMode = new Compartment();
   let timer;
   const view = new EditorView({
     doc,
     parent: pane,
     extensions: [
-      basicSetup, keymap.of([indentWithTab]), markdown({ completeHTMLTags: false }), EditorView.lineWrapping,
+      minimalSetup, history(), drawSelection(), highlightActiveLine(), closeBrackets(),
+      keymap.of([indentWithTab, ...defaultKeymap, ...historyKeymap]),
+      markdown({ completeHTMLTags: false }), syntaxHighlighting(style), EditorView.lineWrapping,
       autocompletion({ override: [wikiLinks] }), placeholder('Write in markdown…'),
-      EditorView.updateListener.of((u) => { if (!u.docChanged) return; clearTimeout(timer); timer = setTimeout(() => { const t = u.state.doc.toString(); render(t); onChange?.(t); }, 120); })
+      liveMode.of(mode === 'live' ? live : []),
+      EditorView.updateListener.of((u) => { if (!u.docChanged) return; clearTimeout(timer); timer = setTimeout(() => onChange?.(u.state.doc.toString()), 120); })
     ]
   });
   for (const [title, icon, act] of TOOLS) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'wed-btn'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = icon;
     b.addEventListener('click', () => act(view)); bar.appendChild(b);
   }
-  render(doc);
+  // Live / Source, as lichen.wiki has it.
+  const modes = document.createElement('div'); modes.className = 'wed-modes'; modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', 'Editor mode');
+  const set = (m) => {
+    mode = m;
+    view.dispatch({ effects: liveMode.reconfigure(m === 'live' ? live : []) });
+    for (const btn of modes.children) btn.setAttribute('aria-pressed', String(btn.dataset.mode === m));
+    pane.classList.toggle('wed-source', m === 'source');
+    onMode?.(m);
+  };
+  for (const [m, label] of [['live', 'Live'], ['source', 'Source']]) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'wed-mode'; b.dataset.mode = m; b.textContent = label;
+    b.addEventListener('click', () => { set(m); view.focus(); }); modes.appendChild(b);
+  }
+  bar.appendChild(modes);
+  set(mode);
   return { view, value: () => view.state.doc.toString(), destroy: () => view.destroy() };
 }
