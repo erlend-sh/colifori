@@ -45,7 +45,11 @@
 </div>
 <Side>
 	<div class="ctx">
-		<section><h2>Prototype</h2><p>Working groups will be Atmosphere Groups. Until then this thread is read from the <a href={t.url} target="_blank" rel="noopener">Atmosphere forum</a>, where you can reply.</p></section>
+		{#if under.icon === 'groups'}
+			<section><h2>Prototype</h2><p>Working groups will be Atmosphere Groups. Until then this thread is read from the <a href={t.url} target="_blank" rel="noopener">Atmosphere forum</a>, where you can reply.</p></section>
+		{:else}
+			<section><h2>From the forum</h2><p>This thread is read from the <a href={t.url} target="_blank" rel="noopener">Atmosphere forum</a>, where you can reply.</p></section>
+		{/if}
 	</div>
 </Side>
 
