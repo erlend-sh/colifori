@@ -10,6 +10,8 @@
 	let { data }: PageProps = $props();
 	// The page's headings, as an outline in the grey strip. They come from the server-rendered, escaped HTML.
 	const heads = $derived([...data.html.matchAll(/<h([1-4])(?: id="([^"]*)")?[^>]*>([\s\S]*?)<\/h\1>/g)].map((m) => ({ level: +m[1], id: m[2], text: m[3].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'") })));
+	// "4d ago", but "Oct 20" for an older date.
+	const edited = $derived(data.page.updatedAt ? age(data.page.updatedAt).replace(/^\d+\w+$/, '$& ago') : '');
 	const top = $derived(Math.min(...heads.map((h) => h.level)));
 </script>
 
@@ -46,7 +48,7 @@
 				{#if data.contributors.length}
 					<p class="now"><span class="now-faces">{#each data.contributors as p (p.did)}<a href="https://bsky.app/profile/{p.did}" target="_blank" rel="noopener" title={displayName(p)}><Avatar author={p} size={18} /></a>{/each}</span>{plural(data.contributors.length, 'person', 'people')}, {plural(data.page.edits, 'edit', 'edits')}</p>
 				{/if}
-				<p>Edited <time datetime={data.page.updatedAt} title={fullDate(data.page.updatedAt)}>{age(data.page.updatedAt)}{/^\d+\w+$/.test(age(data.page.updatedAt)) ? ' ago' : ''}</time> on <a href={data.page.url} target="_blank" rel="noopener">lichen.wiki</a></p>
+				<p>Edited <time datetime={data.page.updatedAt} title={fullDate(data.page.updatedAt)}>{edited}</time> on <a href={data.page.url} target="_blank" rel="noopener">lichen.wiki</a></p>
 			</section>
 		{/if}
 	</div>
