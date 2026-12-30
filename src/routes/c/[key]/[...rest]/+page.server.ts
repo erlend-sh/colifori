@@ -4,7 +4,21 @@ import { getMutes, member, postMessage, setMuted } from '#lib/server/member.ts';
 import { readText, writeFailed } from '#lib/server/actions.ts';
 import { channelHref, threadHref } from '#lib/colibri/space.ts';
 import { isMessage, type ThreadView } from '#lib/colibri/types.ts';
+import { getWiki, wikiConfigured } from '#lib/server/wiki.ts';
+import { WIKI_TOPICS } from '#lib/wiki-topics.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+/** For a Topic channel: the three most recently edited wiki pages tagged with it. A wiki that can't be read leaves it out. */
+async function wikiPagesFor(name: string) {
+	const slugs = WIKI_TOPICS[name];
+	if (!slugs?.length || !wikiConfigured()) return [];
+	const wiki = await getWiki().catch(() => null);
+	return (wiki?.pages ?? [])
+		.filter((p) => slugs.includes(p.slug) && p.updatedAt)
+		.toSorted((a, b) => Date.parse(b.updatedAt!) - Date.parse(a.updatedAt!))
+		.slice(0, 3)
+		.map((p) => ({ slug: p.slug, title: p.title, updatedAt: p.updatedAt! }));
+}
 
 // /c/{key}/{slug}       the channel's threads
 // /c/{key}/{slug}/chat  the channel's own message stream
@@ -22,12 +36,13 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		: Promise.resolve(false);
 	if (chat) {
 		const [page, isMuted] = await Promise.all([f.listMessages(channel.space, { cursor }), muted]);
-		return { channel, chat, muted: isMuted, messages: page.messages.toReversed(), threads: [], cursor: page.cursor, people: {}, faces: {}, chatRow: null };
+		return { channel, chat, muted: isMuted, messages: page.messages.toReversed(), threads: [], cursor: page.cursor, people: {}, faces: {}, chatRow: null, wikiPages: [] };
 	}
-	const [page, recent, isMuted] = await Promise.all([
+	const [page, recent, isMuted, wikiPages] = await Promise.all([
 		f.listThreads({ channel: params.key, cursor }),
 		f.listMessages(channel.space, { limit: 30 }),
-		muted
+		muted,
+		wikiPagesFor(channel.name)
 	]);
 	const faces = Object.fromEntries(page.threads.map((t) => [t.space, f.facesOf(t)]));
 	const people = await f.getProfiles(Object.values(faces).flat());
@@ -42,7 +57,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		hourPeople: [...new Map(latest.filter((m) => Date.parse(m.createdAt) > Date.now() - 3_600_000).map((m) => [m.author.did, m.author])).values()].slice(0, 5),
 		lastActivityAt: latest[0]?.createdAt
 	};
-	return { channel, chat, muted: isMuted, messages: [], threads: page.threads, cursor: page.cursor, people, faces, chatRow };
+	return { channel, chat, muted: isMuted, messages: [], threads: page.threads, cursor: page.cursor, people, faces, chatRow, wikiPages };
 };
 
 export const actions: Actions = {

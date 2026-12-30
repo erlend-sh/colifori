@@ -124,7 +124,8 @@
 	<Side>
 		<div class="ctx">
 			{#if ch.description}<section><h2>About</h2><p>{ch.description}</p></section>{/if}
-			<section><h2>This week</h2><p>{plural(newThreads, 'new thread')} · {plural(activeThreads, 'active thread')}</p></section>
+			<!-- A header button like Chat's, for a fuller activity page that isn't designed yet: nothing to open for now. -->
+			<section><h2><span class="ctx-btn idle" title="More on this channel's activity is coming">This week <Icon name="info" size={12} /></span></h2><p>{plural(newThreads, 'new thread')} · {plural(activeThreads, 'active thread')}</p></section>
 			{#if data.chatRow?.lastActivityAt}
 				<!-- TODO: list the three most recent topics in the chat below this line, as a local model or vector search picks them out. -->
 				<section><h2><a class="ctx-btn" href={chatHref}>Chat <Icon name="chat" size={12} /></a></h2>
@@ -132,11 +133,17 @@
 					{:else}<p><a href={chatHref}>Last message {ago(data.chatRow.lastActivityAt)}</a></p>{/if}
 				</section>
 			{/if}
+			{#if data.wikiPages?.length}
+				<section><h2><a class="ctx-btn" href="/wiki">Wiki <Icon name="book" size={12} /></a></h2>
+					<ul>{#each data.wikiPages as p (p.slug)}<li><a class="grow" href="/wiki/{encodeURIComponent(p.slug)}">{p.title}</a><time class="n" datetime={p.updatedAt} title={fullDate(p.updatedAt)}>{age(p.updatedAt)}</time></li>{/each}</ul>
+				</section>
+			{/if}
 		</div>
 	</Side>
 {/if}
 
 <style>
+	.idle { cursor: default; }
 	.new-thread { padding: 0 0 16px; }
 	.chat { padding-bottom: 8px; }
 	.wide { max-width: 1200px; padding-top: 4px; }
