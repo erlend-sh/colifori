@@ -119,8 +119,8 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
 /* Who's in the chat right now: a compact row of overlapping avatars. */
 .ctx .now-faces { vertical-align: middle; margin-right: 6px; }
 .ctx .now-faces { display: inline-flex; text-decoration: none; }
-.ctx .now-faces > span { display: inline-flex; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sidebar); }
-.ctx .now-faces > span:first-child { margin-left: 0; }
+.ctx .now-faces > :is(span, a) { display: inline-flex; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--sidebar); }
+.ctx .now-faces > :is(span, a):first-child { margin-left: 0; }
 
 /* Skip link: hidden until it takes keyboard focus. */
 .skip { position: absolute; left: 8px; top: -48px; z-index: 100; padding: 8px 12px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
