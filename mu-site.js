@@ -71,6 +71,6 @@ function viewDoc() {
   if (!p) return topBar('<h1>Not found</h1>') + '<div class="page"><p class="empty">This page is not in the wiki.</p></div>';
   // Read here, edited on lichen.wiki: Edit opens the page there.
   const html = p.html.replace(/^\s*<h1>(.*?)<\/h1>\n?/, (m, h) => (h.trim() === p.title ? '' : m));
-  return topBar(`<div class="top-stack"><h1 title="${esc(p.title)}">${esc(p.title)}</h1><button class="top-under" data-act="docs">${MU_I.book}wiki</button></div>`, `<a class="btn ghost small" href="${p.url}" target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>`)
+  return topBar(`<div class="top-stack"><h1 title="${esc(p.title)}">${esc(p.title)}</h1><button class="top-under" data-act="docs">${MU_I.book}wiki</button></div>`, (p.md !== undefined ? `<button class="btn ghost small" data-act="docedit" data-slug="${p.slug}" title="Edit this page">Edit</button>` : `<a class="btn ghost small" href="${p.url}" target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>`))
     + `<div class="page"><article class="mu-doc">${html.trim() ? html : '<p class="empty">This page is empty.</p>'}<p class="mu-meta">Edited ${agoText(mins(p.at))} · from <a href="${MU_WIKI.url}" target="_blank" rel="noopener">${esc(MU_WIKI.name)} on lichen.wiki</a></p></article></div>`;
 }

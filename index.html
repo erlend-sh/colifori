@@ -62,6 +62,28 @@ svg { flex: none; }
 .mu-by { color: var(--mute); font-size: 12.5px; display: inline-flex; gap: 4px; align-items: center; }
 .mu-age { color: var(--mute); font-size: 13px; justify-self: end; font-variant-numeric: tabular-nums; }
 .mu-doc { max-width: 72ch; font-size: 15px; line-height: 1.6; }
+/* The wiki editor: toolbar, then the markdown source and its preview side by side, filling the body. */
+.page.wed-page { padding-top: 0; padding-bottom: 0; max-width: none; }
+.wed { display: flex; flex-direction: column; height: calc(100vh - 66px - 8px); }
+.wed-bar { display: flex; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.wed-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--mute); cursor: pointer; }
+.wed-btn:hover { background: var(--hover, rgba(0,0,0,.05)); color: var(--ink); }
+.wed-btn svg { width: 16px; height: 16px; }
+.wed-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.wed-pane { min-height: 0; overflow: auto; }
+.wed-pane:first-child { border-right: 1px solid var(--line); }
+.wed-pane .cm-editor { height: 100%; font-size: 14px; color: var(--ink); }
+.wed-pane .cm-content { caret-color: var(--ink); }
+.wed-pane .cm-cursor { border-left-color: var(--ink); }
+.wed-pane .cm-selectionBackground, .wed-pane .cm-focused .cm-selectionBackground { background: var(--accent-soft) !important; }
+.wed-pane .cm-tooltip { background: var(--panel); color: var(--ink); border: 1px solid var(--line); }
+.wed-pane .cm-editor.cm-focused { outline: none; }
+.wed-pane .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; line-height: 1.55; }
+.wed-pane .cm-gutters { background: none; border-right: 0; color: var(--mute); opacity: .6; }
+.wed-pane .cm-activeLine, .wed-pane .cm-activeLineGutter { background: color-mix(in srgb, var(--mute) 6%, transparent); }
+.wed-pane-preview { padding: 0 0 40px 24px; }
+.wed-pane-header { position: sticky; top: 0; padding: 10px 0 6px; background: var(--bg, #fff); font-size: 11px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
 .mu-doc h1, .mu-doc h2, .mu-doc h3 { font-weight: 600; line-height: 1.3; margin: 1.4em 0 .5em; }
 .mu-doc h1 { font-size: 1.5em; } .mu-doc h2 { font-size: 1.25em; } .mu-doc h3 { font-size: 1.1em; }
 .mu-doc > :first-child { margin-top: 0; }
@@ -661,6 +683,10 @@ mark { background: var(--whisper-bg); color: inherit; border-radius: 3px; paddin
   .list .t .tt { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
   .post { grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; }
   .event { padding-left: 46px; }
+  .wed { height: auto; }
+  .wed-split { grid-template-columns: 1fr; }
+  .wed-pane:first-child { border-right: 0; border-bottom: 1px solid var(--line); max-height: 60vh; }
+  .wed-pane-preview { padding-left: 0; }
   .actions { position: static; box-shadow: none; border: 0; padding: 0; margin-top: 6px; grid-column: 2; justify-self: end; background: none; }
   .msg .actions { display: none; }
 }
@@ -677,6 +703,7 @@ mark { background: var(--whisper-bg); color: inherit; border-radius: 3px; paddin
 
 <script src="mu-site.js"></script>
 <script src="atmo-wiki.js"></script>
+<script src="wiki-editor.js"></script>
 <script>if (SITE === 'atmo') Object.assign(MU_WIKI, ATMO_WIKI);</script>
 <script>
 // ---------- Sample data ----------
@@ -1807,6 +1834,9 @@ function ctxFor(r) {
       const ago = Math.round((NOW - Date.parse(pg.at)) / 60000);
       h += ctxBlock('History', `<p>Edited ${agoText(ago)} by @${esc(pg.by)} on <a href="${esc(pg.url)}" target="_blank" rel="noopener">lichen.wiki</a></p>`);
     }
+  } else if (r.v === 'docedit') {
+    h += ctxBlock('Markdown', `<p>**bold**, *italic*, ## heading, [text](url). Type [[ to link another page.</p>`);
+    h += ctxBlock('Saving', `<p>Not built yet: your changes stay in this tab. To publish them, <a href="${esc(MU_WIKI.pages.find((x) => x.slug === r.slug)?.url ?? MU_WIKI.url)}" target="_blank" rel="noopener">edit on lichen.wiki</a>.</p>`);
   } else if (r.v === 'docs' && typeof MU_WIKI !== 'undefined') {
     const recent = [...MU_WIKI.pages].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
     h += ctxBlock('Recently edited', `<ul>${recent.map((pg) => `<li><button class="lnk grow" data-act="doc" data-slug="${pg.slug}">${esc(pg.title)}</button><span class="n">${age(Math.round((NOW - Date.parse(pg.at)) / 60000))}</span></li>`).join('')}</ul>`);
@@ -1830,14 +1860,47 @@ function ctxFor(r) {
   return h ? `<div class="ctx">${h}</div>` : '';
 }
 
+// Editing a wiki page here, with the editor lichen.wiki uses (CodeMirror with markdown and a live preview).
+// Saving isn't built yet: a draft lives in this tab until it's discarded. The editor's element is kept
+// between renders and moved back in, so a re-render never loses the cursor or the undo history.
+const DRAFTS = {};
+let ED = null;
+function viewDocEdit() {
+  const p = MU_WIKI.pages.find((x) => x.slug === S.route.slug);
+  if (!p) return topBar('<h1>Not found</h1>') + '<div class="page"><p class="empty">This page is not in the wiki.</p></div>';
+  const changed = DRAFTS[p.slug] !== undefined && DRAFTS[p.slug] !== p.md;
+  return topBar(`<div class="top-stack"><h1 title="${esc(p.title)}">${esc(p.title)}</h1><button class="top-under" data-act="doc" data-slug="${p.slug}">${MU_I.book}editing</button></div>`,
+    `${changed ? `<button class="btn ghost small" data-act="docdiscard" data-slug="${p.slug}">Discard changes</button>` : `<button class="btn ghost small" data-act="doc" data-slug="${p.slug}">Done</button>`}<button class="btn small" disabled title="Saving isn't built yet">Save</button>`)
+    + `<div class="page wed-page"><div id="wed-slot"></div></div>`;
+}
+function mountEditor(slug) {
+  const slot = document.getElementById('wed-slot');
+  const p = MU_WIKI.pages.find((x) => x.slug === slug);
+  if (!slot || !p || typeof WikiEditor === 'undefined') return;
+  if (!ED || ED.slug !== slug) {
+    ED?.inst.destroy();
+    const el = document.createElement('div'); el.className = 'wed';
+    const inst = WikiEditor.mount(el, {
+      doc: DRAFTS[slug] ?? p.md ?? '',
+      pages: MU_WIKI.pages.filter((x) => x.slug !== '_sidebar').map((x) => ({ slug: x.slug, title: x.title })),
+      onChange: (t) => { const was = DRAFTS[slug] !== undefined && DRAFTS[slug] !== p.md; DRAFTS[slug] = t; if (was !== (t !== p.md)) { const f = ED?.inst.view.hasFocus; render(); if (f) ED.inst.view.focus(); } },
+      onLink: (s) => go({ v: 'doc', slug: s })
+    });
+    ED = { slug, el, inst };
+  }
+  slot.replaceWith(ED.el);
+  ED.inst.view.requestMeasure();
+}
+
 function render() {
   const r = S.route;
-  const html = r.v === 'channel' ? viewChannel() : r.v === 'thread' ? viewThread() : r.v === 'review' ? viewReview() : r.v === 'articles' ? viewArticles() : r.v === 'links' ? viewLinks() : r.v === 'docs' ? viewDocs() : r.v === 'doc' ? viewDoc() : r.v === 'project' ? viewProject() : DIRS[r.v] ? viewDir(r.v) : r.v === 'events' ? viewEvents() : r.v === 'search' ? viewSearch() : viewLatest();
+  const html = r.v === 'channel' ? viewChannel() : r.v === 'thread' ? viewThread() : r.v === 'review' ? viewReview() : r.v === 'articles' ? viewArticles() : r.v === 'links' ? viewLinks() : r.v === 'docs' ? viewDocs() : r.v === 'doc' ? viewDoc() : r.v === 'docedit' ? viewDocEdit() : r.v === 'project' ? viewProject() : DIRS[r.v] ? viewDir(r.v) : r.v === 'events' ? viewEvents() : r.v === 'search' ? viewSearch() : viewLatest();
   renderSide(); // after the view, so badges reflect what this view just marked read
   document.getElementById('main').innerHTML = html;
   if ((r.v === 'thread' || (r.v === 'channel' && r.tab === 'chat')) && r.n) requestAnimationFrame(() => document.getElementById('post-' + r.n)?.scrollIntoView({ block: 'center' }));
   else if (r.v === 'channel' && r.tab === 'chat') requestAnimationFrame(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; });
   alignSideHead(); clipDesc(); measureHead(); showActs(); requestAnimationFrame(dockState);
+  if (r.v === 'docedit') mountEditor(r.slug);
   // The timeline lives in the grey strip on wide screens.
   const gr = document.getElementById('gutter-rail'); gr.innerHTML = '';
   const rail = document.querySelector('#main .rail');
@@ -1916,6 +1979,8 @@ document.addEventListener('click', (e) => {
     case 'links': go({ v: 'links' }); break;
     case 'docs': go({ v: 'docs' }); break;
     case 'doc': go({ v: 'doc', slug: el.dataset.slug }); break;
+    case 'docedit': go({ v: 'docedit', slug: el.dataset.slug }); break;
+    case 'docdiscard': delete DRAFTS[el.dataset.slug]; if (ED?.slug === el.dataset.slug) { ED.inst.destroy(); ED = null; } go({ v: 'doc', slug: el.dataset.slug }); break;
     case 'evtab': go({ v: 'events', tab: el.dataset.tab }); break;
     case 'rsvp': toast(`RSVPs aren't wired up in the preview yet.`); break;
     case 'evdetails': toast('In the app this opens the event on Smoke Signal or OpenMeet.'); break;
