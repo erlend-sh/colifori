@@ -62,6 +62,34 @@ export function listGroups(): Promise<WorkingGroup[]> {
 	});
 }
 
+/** Every public category on the forum, subcategories included, by id. Cached for ten minutes. */
+export function forumCategories(): Promise<Map<number, { id: number; slug: string; name: string; url: string }>> {
+	return cached(`wg:cats:${base()}`, 600_000, async () => {
+		const { category_list } = await get<{ category_list: { categories: Cat[] } }>('/categories.json?include_subcategories=true');
+		const out = new Map<number, { id: number; slug: string; name: string; url: string }>();
+		const add = (c: Cat) => { if (!c.read_restricted) out.set(c.id, { id: c.id, slug: c.slug, name: c.name, url: `${base()}/c/${c.slug}/${c.id}` }); };
+		for (const c of category_list.categories) { add(c); for (const sub of c.subcategory_list ?? []) add(sub); }
+		return out;
+	});
+}
+
+export interface LatestTopic extends TopicRow { categoryId: number }
+
+/** The forum's latest topics across every category, the way its Latest page lists them (50, newest activity
+ *  first, pinned ones and category "About" topics left out). Cached for two minutes. */
+export function latestTopics(): Promise<LatestTopic[]> {
+	return cached(`wg:latest:${base()}`, 120_000, async () => {
+		const body = await get<{ users: ListUser[]; topic_list: { topics: (ListTopic & { pinned_globally?: boolean })[] } }>('/latest.json?per_page=50');
+		const users = new Map(body.users.map((u) => [u.id, { username: u.username, name: u.name || undefined, avatar: avatarOf(u.avatar_template) }]));
+		return body.topic_list.topics
+			.filter((t) => t.visible && !t.pinned && !t.pinned_globally && !/^about the /i.test(t.title))
+			.map((t) => ({
+				id: t.id, slug: t.slug, title: t.title, posts: t.posts_count, likes: t.like_count, lastAt: t.last_posted_at,
+				pinned: false, closed: t.closed, categoryId: t.category_id, people: t.posters.flatMap((p) => users.get(p.user_id) ?? []).slice(0, 5)
+			}));
+	});
+}
+
 export async function getGroup(slug: string) {
 	return (await listGroups()).find((g) => g.slug === slug);
 }

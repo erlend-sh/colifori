@@ -5,11 +5,14 @@
 	import { displayName } from '#lib/names.ts';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+	import { asProfile, type ForumRow } from '#lib/forum-people.ts';
 
 	/** A channel's own chat, shown as the first row above its threads. Chat never shows an unread count. */
 	type ChatRow = { href: string; participants: ProfileView[]; active: number; lastActivityAt?: string };
-	let { threads, people = {}, faces, channels, chat, unread = false, empty = 'No threads yet.' }: {
+	let { threads, forum = [], people = {}, faces, channels, chat, unread = false, empty = 'No threads yet.' }: {
 		threads: ThreadView[];
+		/** Threads from the Atmosphere forum, merged in by last activity. */
+		forum?: ForumRow[];
 		people?: Record<string, ProfileView>;
 		/** The DIDs to show on a row. */
 		faces: (t: ThreadView) => string[];
@@ -20,9 +23,19 @@
 		unread?: boolean;
 		empty?: string;
 	} = $props();
+
+	type Item = { kind: 'colibri'; key: string; at: number; t: ThreadView } | { kind: 'forum'; key: string; at: number; r: ForumRow };
+	const items: Item[] = $derived(
+		forum.length
+			? [
+					...threads.map((t) => ({ kind: 'colibri' as const, key: t.space, at: Date.parse(t.lastActivityAt), t })),
+					...forum.map((r) => ({ kind: 'forum' as const, key: `forum:${r.id}`, at: Date.parse(r.lastAt), r }))
+				].sort((a, b) => b.at - a.at)
+			: threads.map((t) => ({ kind: 'colibri' as const, key: t.space, at: 0, t }))
+	);
 </script>
 
-{#if threads.length === 0 && !chat}
+{#if items.length === 0 && !chat}
 	<p class="empty">{empty}</p>
 {:else}
 	<ol class="list" class:no-chan={!channels}>
@@ -34,7 +47,22 @@
 				{#if chat.lastActivityAt}<span class="sep" aria-hidden="true">·</span><a class="age" href={chat.href} title={fullDate(chat.lastActivityAt)}>{age(chat.lastActivityAt)}</a>{/if}
 			</li>
 		{/if}
-		{#each threads as t (t.space)}
+		{#each items as item (item.key)}
+			{#if item.kind === 'forum'}
+				{@const r = item.r}
+				<li class="from-forum">
+					<span class="marks">{#if r.closed}<span class="flag" title="Closed">✓</span>{/if}</span>
+					<a class="t" href={r.href}><span class="tt">{r.title}</span></a>
+					<span class="faces" title="{r.posts} posts">
+						{#each r.people as p (p.username)}{@const who = asProfile(p)}<span title={displayName(who)}><Avatar author={who} size={22} /></span>{/each}
+					</span>
+					{#if channels}
+						<a class="chan" href={r.category.href} title="On the Atmosphere forum" {...r.category.external ? { target: '_blank', rel: 'noopener' } : {}}><Icon name="discourse" size={13} /><span class="cn">{r.category.name}</span></a>
+					{/if}
+					<a class="age" href={r.href} title={fullDate(r.lastAt)}>{age(r.lastAt)}</a>
+				</li>
+			{:else}
+			{@const t = item.t}
 			{@const ch = channels?.get(t.channel)}
 			{@const isNew = unread && !!t.viewer?.hasUnread}
 			<li>
@@ -51,6 +79,7 @@
 				{/if}
 				<a class="age" href={threadHref(t)} title={fullDate(t.lastActivityAt)}>{age(t.lastActivityAt)}</a>
 			</li>
+			{/if}
 		{/each}
 	</ol>
 {/if}

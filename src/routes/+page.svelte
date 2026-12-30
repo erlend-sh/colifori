@@ -47,7 +47,7 @@
 				{/if}
 			{/each}
 		{:else}
-			<ThreadList {threads} people={data.people} faces={(t) => data.faces[t.space] ?? []} {channels} unread={!!data.viewer}
+			<ThreadList {threads} forum={sort.key === 'unread' ? [] : data.forum} people={data.people} faces={(t) => data.faces[t.space] ?? []} {channels} unread={!!data.viewer}
 				empty={sort.key === 'unread' ? "You're all caught up." : 'No threads yet.'} />
 			{#if data.cursor && sort.key === 'latest'}<a class="older" href="?cursor={encodeURIComponent(data.cursor)}">Older threads</a>{/if}
 		{/if}
