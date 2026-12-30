@@ -59,7 +59,9 @@
 	   redraws the body's rounded top edge and the ::before hides whatever scrolls up into the gap above it. */
 	.top { flex: none; position: sticky; top: 9px; z-index: 5; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 20px; }
 	.top::before, .top::after { content: ''; position: absolute; pointer-events: none; }
-	.top::before { z-index: -2; left: -1px; right: -1px; top: -9px; height: 24px; background: var(--sidebar); }
+	/* It reaches past the top of the window: at a fractional zoom or display scale, ending exactly at the edge
+	   left the window's top pixel row uncovered, and text scrolled through it. */
+	.top::before { z-index: -2; left: -1px; right: -1px; top: -20px; height: 35px; background: var(--sidebar); }
 	.top::after { z-index: -1; inset: -1px -1px 0; background: var(--bg); border: 1px solid var(--border); border-radius: 12px 12px 0 0; }
 	@media (max-width: 820px) {
 		.top { top: 0; }
