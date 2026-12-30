@@ -80,11 +80,22 @@ function viewWikiTopics() {
     + `<div class="ev-head">${tabs}<p class="ev-desc">The Topics of Atmosphere Dev, each a tag on the wiki. Start at <a href="#wiki" data-act="doc" data-slug="home">Home</a>.</p></div>`
     + `<div class="page wk-topics">${MU_WIKI.topics.map(([name, slugs]) => card(name, slugs.map((x) => bySlug[x]).filter(Boolean))).join('')}${rest.length ? card('', rest, 'Not in a topic yet') : ''}</div>`;
 }
+// A wiki page's headings, each with an id for the outline to jump to. Repeats get -2, -3…
+function wikiHeads(html) {
+  const seen = {};
+  return [...html.matchAll(/<h([1-4])>(.*?)<\/h\1>/g)].map((x) => {
+    const t = x[2].replace(/<[^>]+>/g, '');
+    const base = t.trim().toLowerCase().replace(/&[a-z#0-9]+;/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'section';
+    seen[base] = (seen[base] || 0) + 1;
+    return { l: +x[1], t, id: 'h-' + (seen[base] > 1 ? `${base}-${seen[base]}` : base), raw: x[0] };
+  });
+}
 function viewDoc() {
   const p = MU_WIKI.pages.find((x) => x.slug === S.route.slug);
   if (!p) return topBar('<h1>Not found</h1>') + '<div class="page"><p class="empty">This page is not in the wiki.</p></div>';
   // Read here, edited on lichen.wiki: Edit opens the page there.
-  const html = p.html.replace(/^\s*<h1>(.*?)<\/h1>\n?/, (m, h) => (h.trim() === p.title ? '' : m));
+  let html = p.html.replace(/^\s*<h1>(.*?)<\/h1>\n?/, (m, h) => (h.trim() === p.title ? '' : m));
+  for (const h of wikiHeads(html)) html = html.replace(h.raw, h.raw.replace(/^<h(\d)>/, `<h$1 id="${h.id}">`));
   return topBar(`<div class="top-stack"><h1 title="${esc(p.title)}">${esc(p.title)}</h1><button class="top-under" data-act="docs">${MU_I.book}wiki</button></div>`, (p.md !== undefined ? `<button class="btn ghost small" data-act="docedit" data-slug="${p.slug}" title="Edit this page">Edit</button>` : `<a class="btn ghost small" href="${p.url}" target="_blank" rel="noopener" title="Edit this page on lichen.wiki">Edit</a>`))
     + `<div class="page"><article class="mu-doc">${html.trim() ? html : '<p class="empty">This page is empty.</p>'}<p class="mu-meta">Edited ${agoText(mins(p.at))} · from <a href="${MU_WIKI.url}" target="_blank" rel="noopener">${esc(MU_WIKI.name)} on lichen.wiki</a></p></article></div>`;
 }

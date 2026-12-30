@@ -95,6 +95,8 @@ svg { flex: none; }
 .mu-doc h1, .mu-doc h2, .mu-doc h3 { font-weight: 600; line-height: 1.3; margin: 1.4em 0 .5em; }
 .mu-doc h1 { font-size: 1.5em; } .mu-doc h2 { font-size: 1.25em; } .mu-doc h3 { font-size: 1.1em; }
 .mu-doc > :first-child { margin-top: 0; }
+.mu-doc [id] { scroll-margin-top: 80px; }
+.ctx .outline .lnk { text-align: left; }
 .mu-doc p, .mu-doc ul, .mu-doc ol { margin: 0 0 .9em; }
 .mu-doc a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .mu-doc table { border-collapse: collapse; margin: 0 0 .9em; } .mu-doc th, .mu-doc td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
@@ -133,8 +135,8 @@ svg { flex: none; }
   .ctx .ctx-btn svg { opacity: .8; }
   .ctx .now-faces { vertical-align: middle; margin-right: 6px; }
   .ctx .now-faces { display: inline-flex; }
-  .ctx .now-faces > span { display: inline-flex; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--side); }
-  .ctx .now-faces > span:first-child { margin-left: 0; }
+  .ctx .now-faces > :is(span, a) { display: inline-flex; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--side); }
+  .ctx .now-faces > :is(span, a):first-child { margin-left: 0; }
   .ctx h4 { margin: 0 0 7px; font-size: 11px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); opacity: .8; }
   .ctx p { margin: 0; }
   .ctx .ctx-faces { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1846,11 +1848,14 @@ function ctxFor(r) {
   } else if (r.v === 'doc' && typeof MU_WIKI !== 'undefined') {
     const pg = MU_WIKI.pages.find((x) => x.slug === r.slug);
     if (pg) {
-      const heads = [...pg.html.matchAll(/<h([1-3])>(.*?)<\/h\1>/g)].map((x) => [+x[1], x[2].replace(/<[^>]+>/g, '')]);
-      const min = Math.min(...heads.map((x) => x[0]));
-      if (heads.length > 1) h += ctxBlock('On this page', `<ul class="outline">${heads.map(([l, t]) => `<li style="--lvl:${l - min + 1}"><span class="grow">${t}</span></li>`).join('')}</ul>`);
+      const heads = wikiHeads(pg.html.replace(/^\s*<h1>(.*?)<\/h1>\n?/, (m, x) => (x.trim() === pg.title ? '' : m)));
+      const min = Math.min(...heads.map((x) => x.l));
+      if (heads.length > 1) h += ctxBlock('On this page', `<ul class="outline">${heads.map((x) => `<li style="--lvl:${x.l - min + 1}"><button class="lnk grow" data-act="docjump" data-id="${x.id}">${x.t}</button></li>`).join('')}</ul>`);
       const ago = Math.round((NOW - Date.parse(pg.at)) / 60000);
-      h += ctxBlock('History', `<p>Edited ${agoText(ago)} by @${esc(pg.by)} on <a href="${esc(pg.url)}" target="_blank" rel="noopener">lichen.wiki</a></p>`);
+      // Everyone who saved a version of the page, latest first, as Chat shows who was there in the last hour.
+      const ppl = pg.people || [];
+      const faces = ppl.length ? `<div class="now"><span class="now-faces">${ppl.map((x) => `<a href="https://bsky.app/profile/${esc(x.h)}" target="_blank" rel="noopener" title="${esc(x.n)}"><span class="av" style="width:18px;height:18px;font-size:8px;background:oklch(46% .09 ${[...x.h].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)})">${esc(x.n.replace(/^@/, '')[0].toUpperCase())}</span></a>`).join('')}</span>${plural(ppl.length, 'person', 'people')}, ${plural(pg.edits || 1, 'edit', 'edits')}</div>` : '';
+      h += ctxBlock('History', `${faces}<p>Edited ${agoText(ago)} on <a href="${esc(pg.url)}" target="_blank" rel="noopener">lichen.wiki</a></p>`);
     }
   } else if (r.v === 'docedit') {
     h += ctxBlock('Markdown', `<p>**bold**, *italic*, ## heading, [text](url). Type [[ to link another page. Live formats as you type; Source shows the plain text.</p>`);
@@ -1999,6 +2004,7 @@ document.addEventListener('click', (e) => {
     case 'docs': go({ v: 'docs' }); break;
     case 'doc': go({ v: 'doc', slug: el.dataset.slug }); break;
     case 'docedit': go({ v: 'docedit', slug: el.dataset.slug }); break;
+    case 'docjump': document.getElementById(el.dataset.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); break;
     case 'docdiscard': delete DRAFTS[el.dataset.slug]; if (ED?.slug === el.dataset.slug) { ED.inst.destroy(); ED = null; } go({ v: 'doc', slug: el.dataset.slug }); break;
     case 'evtab': go({ v: 'events', tab: el.dataset.tab }); break;
     case 'rsvp': toast(`RSVPs aren't wired up in the preview yet.`); break;
