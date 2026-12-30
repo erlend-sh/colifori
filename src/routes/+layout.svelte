@@ -3,7 +3,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import { enhance } from '$app/forms';
-	import { FOLD, formatFold } from '#lib/sidebar.ts';
+	import { FOLD, SIDE_ALL, formatFold } from '#lib/sidebar.ts';
 	import { channelHref, spaceKey } from '#lib/colibri/space.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -32,8 +32,19 @@
 	const everyChannel = $derived(data.configured ? data.sections.flatMap((s) => s.channels) : []);
 	const mine = $derived(data.configured
 		? data.side.mine.map((k) => everyChannel.find((c) => spaceKey(c.space) === k)).filter((c) => !!c) : []);
-	const showAll = $derived(data.configured && (data.side.all || !mine.length));
+	// Flipped here at once, and remembered in a cookie, rather than waiting on the server to redraw the page.
+	let sideAll = $derived(data.configured && data.side.all);
+	const showAll = $derived(data.configured && (sideAll || !mine.length));
 	let fold = $derived(data.configured ? data.side.fold : {});
+	const secure = () => (location.protocol === 'https:' ? '; secure' : '');
+	function setAll(all: boolean) {
+		sideAll = all;
+		document.cookie = all ? `${SIDE_ALL}=1; path=/; max-age=31536000; samesite=lax${secure()}` : `${SIDE_ALL}=; path=/; max-age=0`;
+		// My channels folds by itself while every channel shows, and opens again when they don't: forget any manual fold.
+		const { my: _, ...rest } = fold;
+		fold = rest;
+		document.cookie = `${FOLD}=${formatFold(rest)}; path=/; max-age=${Object.keys(rest).length ? 31536000 : 0}; samesite=lax${secure()}`;
+	}
 	const isOpen = (k: string) => fold[k] ?? !(k === 'my' && showAll);
 	const mineOpen = $derived(isOpen('my'));
 	const shownSections = $derived(!data.configured || !showAll ? []
@@ -101,11 +112,11 @@
 				{/snippet}
 				{#snippet allForm(all: boolean, cls: string, label: string)}
 					<!-- A plain form, so the switch works without JavaScript. -->
-					<form method="POST" action="/sidebar" use:enhance={() => async ({ update }) => update({ invalidateAll: true })}>
+					<form method="POST" action="/sidebar" use:enhance={({ cancel }) => { cancel(); setAll(all); }}>
 						<input type="hidden" name="all" value={all ? '1' : '0'} />
 						<input type="hidden" name="returnTo" value={page.url.pathname + page.url.search} />
 						{#if cls === 'sw'}
-							<button class="sw" class:on={showAll} role="switch" aria-checked={showAll} aria-label={label} title={label}></button>
+							<button class="sw" class:on={!showAll} role="switch" aria-checked={!showAll} aria-label="Only my channels" title={label}></button>
 						{:else}
 							<button class={cls}>{label}</button>
 						{/if}
@@ -216,12 +227,12 @@
 	summary.sec:hover { color: var(--text); }
 	.arr::after { content: '▸'; }
 	details[open] > summary .arr::after { content: '▾'; }
-	/* The switch beside My channels: every channel, or only mine. Grey, like the rest of the sidebar. */
+	/* The switch beside My channels: on shows only mine, off every channel. Grey, like the rest of the sidebar. */
 	.cat { position: relative; display: flow-root; }
 	.sw-at { position: absolute; top: 19px; right: 12px; height: 14px; display: flex; align-items: center; }
 	.sw { position: relative; display: block; width: 22px; height: 12px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); cursor: pointer; }
 	.sw::after { content: ''; position: absolute; top: 1px; left: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: left .15s; }
-	.sw.on { background: var(--text); border-color: var(--text); }
+	.sw.on { background: color-mix(in srgb, var(--muted) 75%, var(--sidebar)); border-color: transparent; }
 	.sw.on::after { left: 11px; background: var(--bg); }
 	.side-all { display: block; margin: 2px 0 0 40px; padding: 2px 0; background: none; border: 0; font: inherit; font-size: 12px; color: var(--muted); cursor: pointer;
 		text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
