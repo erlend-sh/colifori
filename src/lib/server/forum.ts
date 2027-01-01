@@ -24,8 +24,6 @@ const icon = COMMUNITY_ICON === 'off' ? undefined : COMMUNITY_ICON ?? (community
 /** The channel keys guests may read, or null for every channel the reader can see ("*"). See PUBLIC_CHANNELS. */
 const publicChannels: Set<string> | null = PUBLIC_CHANNELS.trim() === '*' ? null
 	: new Set(PUBLIC_CHANNELS.trim() === 'off' ? [] : PUBLIC_CHANNELS.split(',').map((k) => k.trim()).filter(Boolean));
-/** Whether guests see any channel at all. When they don't, channels and chat are for signed-in members. */
-export const guestsSeeChannels = publicChannels === null || publicChannels.size > 0;
 /** Whether a channel, given by its space URI, is listed as public. */
 const listed = (channelSpace: string) => !publicChannels || publicChannels.has(spaceKey(channelSpace));
 

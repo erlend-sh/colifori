@@ -1,27 +1,16 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import TopBar from '#lib/components/TopBar.svelte';
-	// A guest who finds a channel, thread or chat while those are for members is asked to sign in, not told it's gone.
-	const membersOnly = $derived(page.status === 404 && !!page.data.membersOnly && /^\/(c|t)\//.test(page.url.pathname));
 </script>
 
 <svelte:head><title>{page.status}</title></svelte:head>
 
-{#if membersOnly}
-	<TopBar title="Members only" />
-	<div class="page center">
-		<p>Channels, threads and chat in this space are for its members.</p>
-		{#if page.data.signInEnabled}<a class="btn primary" href="/login?returnTo={encodeURIComponent(page.url.pathname + page.url.search)}">Sign in to read it</a>{/if}
-		<a class="btn" href="/">Back to the forum</a>
-	</div>
-{:else}
-	<TopBar title={page.status === 404 ? 'Not found' : 'Something went wrong'} />
-	<div class="page center">
-		<p class="code">{page.status}</p>
-		<p>{page.status === 404 ? "This page doesn't exist, or it isn't public." : page.error?.message}</p>
-		<a class="btn" href="/">Back to the forum</a>
-	</div>
-{/if}
+<TopBar title={page.status === 404 ? 'Not found' : 'Something went wrong'} />
+<div class="page center">
+	<p class="code">{page.status}</p>
+	<p>{page.status === 404 ? "This page doesn't exist, or it isn't public." : page.error?.message}</p>
+	<a class="btn" href="/">Back to the forum</a>
+</div>
 
 <style>
 	.center { text-align: center; padding-top: 64px; }
