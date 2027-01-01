@@ -148,6 +148,12 @@
 				{#if mine.length && everyChannel.length > mine.length}
 					{@render allForm(!showAll, 'side-all', showAll ? 'show fewer' : `show all ${everyChannel.length} channels`)}
 				{/if}
+				{#if data.configured && data.membersOnly}
+					<div class="members-only">
+						<p class="sec">Channels</p>
+						<p>The space's channels and chat are for members.{#if data.signInEnabled} <a href="/login?returnTo={encodeURIComponent(path)}">Sign in</a> to read them.{/if}</p>
+					</div>
+				{/if}
 			</nav>
 			<div class="me">
 				{#if data.viewer}
@@ -238,6 +244,9 @@
 		text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
 	.side-all:hover { color: var(--text); text-decoration-color: currentColor; }
 	.gap { height: 10px; }
+	.members-only p:not(.sec) { margin: 0; padding: 2px 14px 0 20px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+	.members-only a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px; }
+	.members-only a:hover { color: var(--text); }
 	.me { margin: 8px; padding: 9px 10px; display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 10px;
 		background: color-mix(in srgb, var(--sidebar) 45%, var(--bg)); }
 	.me-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }

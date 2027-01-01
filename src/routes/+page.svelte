@@ -28,7 +28,7 @@
 						<span class="vt-menu">{#each SORTS as s (s.key)}<a class:on={!cats && s.key === sort.key} href={sortHref(s.key)}>{s.label}</a>{/each}</span>
 					{/if}
 				</span>
-				<a class="vt" class:on={cats} href="/?view=categories" aria-current={cats ? 'page' : undefined}>Categories</a>
+				{#if !data.membersOnly}<a class="vt" class:on={cats} href="/?view=categories" aria-current={cats ? 'page' : undefined}>Categories</a>{/if}
 			</nav>
 		{/snippet}
 	</TopBar>
@@ -57,7 +57,7 @@
 			{#if data.community}
 				<section><h2>About</h2>
 					{#if data.community.description}<p>{data.community.description}</p>{/if}
-					<p>{[data.community.memberCount ? plural(data.community.memberCount, 'member') : '', plural(channels.size, 'channel')].filter(Boolean).join(' · ')}</p>
+					<p>{[data.community.memberCount ? plural(data.community.memberCount, 'member') : '', data.membersOnly ? '' : plural(channels.size, 'channel')].filter(Boolean).join(' · ')}</p>
 				</section>
 			{/if}
 			{#if data.starters.length}
