@@ -48,7 +48,7 @@ They sit above the channels because they cut across all of them.
 
 ![The channel list, with My channels and the show-all switch](ui/03-channel-list.png)
 
-Signed in, you see My channels first: the ones you've joined. A switch, or the "show all" link under the list, reveals the rest. Guests see the channels listed in `PUBLIC_CHANNELS`, grouped into the space's sections, each of which folds. By default that's none: channels, threads and chat are for signed-in members, and guests read the forum's Discourse threads, the working groups, the wiki and events. The sidebar then says channels are for members, with a Sign in link, and a channel or thread link asks a guest to sign in instead of showing a 404.
+Signed in, you see My channels first: the ones you've joined. A switch, or the "show all" link under the list, reveals the rest. Guests see every public channel, grouped into the space's sections, each of which folds.
 
 It's Discord's channel list on a Discourse-style forum, because Colibri spaces are organised by channel and people already know that layout.
 

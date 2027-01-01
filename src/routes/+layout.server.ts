@@ -1,4 +1,4 @@
-import { forumFor, guestsSeeChannels, readerForum } from '#lib/server/forum.ts';
+import { forumFor, readerForum } from '#lib/server/forum.ts';
 import { groupConfigured } from '#lib/server/group.ts';
 import { wikiConfigured } from '#lib/server/wiki.ts';
 import { linksConfigured } from '#lib/server/links.ts';
@@ -22,9 +22,7 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	]);
 	// The sidebar: My channels, and whether every channel shows (see src/lib/sidebar.ts).
 	const side = { mine: myChannels, all: cookies.get(SIDE_ALL) === '1', fold: parseFold(cookies.get(FOLD)) };
-	// Members only: a guest sees no channels, and is told they're there to sign in for.
-	const membersOnly = !locals.did && !guestsSeeChannels;
-	return { configured: true as const, community, sections, side, viewer, membersOnly, signInEnabled, group: groupConfigured(), wiki: wikiConfigured(), links: linksConfigured(), events: eventsConfigured(), workingGroups: groupsConfigured() };
+	return { configured: true as const, community, sections, side, viewer, signInEnabled, group: groupConfigured(), wiki: wikiConfigured(), links: linksConfigured(), events: eventsConfigured(), workingGroups: groupsConfigured() };
 };
 
 /** The signed-in member's profile. If it can't be read, they are still signed in:
